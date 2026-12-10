@@ -23,7 +23,7 @@ enum Algoritmo {
     BUDDY_SYSTEM = 2
 };
 
-// ParÃ¡metros principales del sistema
+// Parámetros principales del sistema
 int quantumSistema = 0;
 int tamanoMaxProceso = 0;
 int quantumMaxProceso = 0;
@@ -31,13 +31,13 @@ int tamanoMemoriaTotal = MEM_4MB;
 Algoritmo algoritmoActual;
 bool detenerSimulacion = false;
 
-// Variables para controlar proceso en espera cuando la memoria estÃ¡ llena
+// Variables para controlar proceso en espera cuando la memoria está llena
 bool hayProcesoEnEspera = false;
 Proceso procesoEnEspera(0);
 
 // Prototipos de funciones
 void MostrarMemoria(const list<Proceso>& memoria);
-void MostrarColaRR(const deque<Proceso>& colaRR);
+void MostrarColaRR(const deque<Proceso>& colaRR, const string& etiqueta = "Cola RR");
 bool AsignarPrimerAjuste(list<Proceso>& memoria, Proceso& p);
 bool AsignarBuddySystem(list<Proceso>& memoria, Proceso& p);
 int CalcularBloqueBuddy(int tamanoProceso);
@@ -61,26 +61,66 @@ int main() {
     cout << "|         Primer Ajuste / Buddy System + Round Robin     |" << endl;
     cout << "+--------------------------------------------------------+" << endl << endl;
 
-    // 1. ConfiguraciÃ³n de memoria y cuantos del sistema
-    cout << "  [1] Tamanio de memoria (1: 1MB, 2: 4MB, 3: 8MB): ";
-    int opMem;
-    cin >> opMem;
+    // 1. Configuración de memoria (validando estrictamente las opciones 1, 2 o 3)
+    int opMem = 0;
+    while (true) {
+        cout << "  [1] Tamanio de memoria (1: 1MB, 2: 4MB, 3: 8MB): ";
+        if (cin >> opMem && (opMem == 1 || opMem == 2 || opMem == 3)) {
+            break;
+        }
+        cout << "      Opcion invalida. Solo se permite 1, 2 o 3." << endl;
+        cin.clear();
+        cin.ignore(10000, '\n');
+    }
+
     if (opMem == 1) tamanoMemoriaTotal = MEM_1MB;
-    else if (opMem == 3) tamanoMemoriaTotal = MEM_8MB;
-    else tamanoMemoriaTotal = MEM_4MB;
+    else if (opMem == 2) tamanoMemoriaTotal = MEM_4MB;
+    else tamanoMemoriaTotal = MEM_8MB;
 
-    cout << "  [2] Quantum del sistema: ";
-    cin >> quantumSistema;
+    // 2. Quantum del sistema
+    while (true) {
+        cout << "  [2] Quantum del sistema: ";
+        if (cin >> quantumSistema && quantumSistema > 0) {
+            break;
+        }
+        cout << "      Debe ser un numero mayor a 0." << endl;
+        cin.clear();
+        cin.ignore(10000, '\n');
+    }
 
-    cout << "  [3] Tamanio maximo por proceso (KB): ";
-    cin >> tamanoMaxProceso;
+    // 3. Tamaño máximo por proceso (no puede exceder la memoria total elegida)
+    while (true) {
+        cout << "  [3] Tamanio maximo por proceso (1 - " << tamanoMemoriaTotal << " KB): ";
+        if (cin >> tamanoMaxProceso && tamanoMaxProceso > 0 && tamanoMaxProceso <= tamanoMemoriaTotal) {
+            break;
+        }
+        cout << "      Fuera de rango. Ingrese entre 1 y " << tamanoMemoriaTotal << " KB." << endl;
+        cin.clear();
+        cin.ignore(10000, '\n');
+    }
 
-    cout << "  [4] Quantum maximo por proceso: ";
-    cin >> quantumMaxProceso;
+    // 4. Quantum máximo por proceso
+    while (true) {
+        cout << "  [4] Quantum maximo por proceso: ";
+        if (cin >> quantumMaxProceso && quantumMaxProceso > 0) {
+            break;
+        }
+        cout << "      Debe ser un numero mayor a 0." << endl;
+        cin.clear();
+        cin.ignore(10000, '\n');
+    }
 
-    cout << "  [5] Algoritmo (1: Primer Ajuste, 2: Buddy System): ";
-    int opAlg;
-    cin >> opAlg;
+    // 5. Algoritmo (validando estrictamente 1 o 2)
+    int opAlg = 0;
+    while (true) {
+        cout << "  [5] Algoritmo (1: Primer Ajuste, 2: Buddy System): ";
+        if (cin >> opAlg && (opAlg == 1 || opAlg == 2)) {
+            break;
+        }
+        cout << "      Opcion invalida. Solo se permite 1 o 2." << endl;
+        cin.clear();
+        cin.ignore(10000, '\n');
+    }
     algoritmoActual = (opAlg == 2) ? BUDDY_SYSTEM : PRIMER_AJUSTE;
 
     // Inicializar toda la memoria como un bloque libre (Id = 0)
@@ -91,12 +131,12 @@ int main() {
     MostrarMemoria(memoria);
     cout << endl << endl;
 
-    // Ciclos infinitos de simulaciÃ³n hasta presionar ESC
+    // Ciclos infinitos de simulación hasta presionar ESC
     int ciclo = 1;
     while (!detenerSimulacion) {
         cout << "--- Ciclo " << ciclo << " ---" << endl;
 
-        // Si no habÃ­a un proceso atorado esperando memoria, generamos uno nuevo
+        // Si no había un proceso atorado esperando memoria, generamos uno nuevo
         if (!hayProcesoEnEspera) {
             Proceso nuevo;
             nuevo.setTamanioProceso(rand() % tamanoMaxProceso + 1);
@@ -126,7 +166,7 @@ int main() {
             cout << endl;
         }
 
-        // AtenciÃ³n de cuantos con Round Robin
+        // Atención de cuantos con Round Robin
         EjecutarRoundRobin(colaRR, memoria);
 
         cout << endl;
@@ -138,7 +178,7 @@ int main() {
     return 0;
 }
 
-// ==================== ALGORITMOS DE ASIGNACIÃ“N ====================
+// ==================== ALGORITMOS DE ASIGNACIÓN ====================
 
 bool AsignarPrimerAjuste(list<Proceso>& memoria, Proceso& p) {
     for (auto it = memoria.begin(); it != memoria.end(); ++it) {
@@ -155,7 +195,7 @@ bool AsignarPrimerAjuste(list<Proceso>& memoria, Proceso& p) {
 }
 
 int CalcularBloqueBuddy(int tamanoProceso) {
-    int bloque = MIN_SPLIT_BUDDY; // MÃ­nimo 32 KB
+    int bloque = MIN_SPLIT_BUDDY; // Mínimo 32 KB
     while (bloque < tamanoProceso) {
         bloque *= 2;
     }
@@ -165,8 +205,7 @@ int CalcularBloqueBuddy(int tamanoProceso) {
 bool AsignarBuddySystem(list<Proceso>& memoria, Proceso& p) {
     int bloqueNecesario = CalcularBloqueBuddy(p.getTamanioProceso());
 
-    // Buscar de izquierda a derecha el bloque libre mÃ¡s pequeÃ±o que alcance (>= bloqueNecesario)
-    // AsÃ­ se aprovechan primero los huecos pequeÃ±os a la izquierda antes de partir bloques grandes
+    // Buscar de izquierda a derecha el bloque libre más pequeño que alcance (>= bloqueNecesario)
     auto mejorIt = memoria.end();
     int menorTamDisponible = tamanoMemoriaTotal + 1;
 
@@ -186,8 +225,7 @@ bool AsignarBuddySystem(list<Proceso>& memoria, Proceso& p) {
         return false;
     }
 
-    // Dividir de izquierda a derecha: el bloque seleccionado se va partiendo en mitades
-    // y siempre se asigna el proceso en la mitad izquierda mÃ¡s pequeÃ±a
+    // Dividir de izquierda a derecha en mitades hasta alcanzar bloqueNecesario
     while (mejorIt->getTamanioBloque() > bloqueNecesario && (mejorIt->getTamanioBloque() / 2) >= MIN_SPLIT_BUDDY) {
         int mitad = mejorIt->getTamanioBloque() / 2;
         mejorIt->setTamanioProceso(mitad);
@@ -200,11 +238,17 @@ bool AsignarBuddySystem(list<Proceso>& memoria, Proceso& p) {
     return true;
 }
 
-// ==================== ROUND ROBIN Y LIBERACIÃ“N CONDENSACIÃ“N ====================
+// ==================== ROUND ROBIN Y LIBERACIÓN CONDENSACIÓN ====================
 
 void EjecutarRoundRobin(deque<Proceso>& colaRR, list<Proceso>& memoria) {
     if (colaRR.empty()) {
         return;
+    }
+
+    // En Buddy System mostramos el estado de la lista RR ANTES de atender el proceso
+    if (algoritmoActual == BUDDY_SYSTEM) {
+        MostrarColaRR(colaRR, "Cola RR (Antes)");
+        cout << endl;
     }
 
     Proceso actual = colaRR.front();
@@ -214,12 +258,20 @@ void EjecutarRoundRobin(deque<Proceso>& colaRR, list<Proceso>& memoria) {
     ImprimirItem(actual.getId(), actual.getTamanioProceso(), actual.getTiempoRestante());
     cout << endl;
 
-    MostrarColaRR(colaRR);
-    cout << endl;
+    if (algoritmoActual == PRIMER_AJUSTE) {
+        MostrarColaRR(colaRR, "Cola RR");
+        cout << endl;
+    }
 
     if (actual.getTiempoRestante() > quantumSistema) {
         actual.setTiempoRestante(actual.getTiempoRestante() - quantumSistema);
         colaRR.push_back(actual);
+
+        // En Buddy System mostramos la lista RR DESPUÉS de actualizar y reencolar
+        if (algoritmoActual == BUDDY_SYSTEM) {
+            MostrarColaRR(colaRR, "Cola RR (Despues)");
+            cout << endl;
+        }
 
         // Actualizar quantum restante en la vista de memoria
         for (auto& bloque : memoria) {
@@ -232,6 +284,13 @@ void EjecutarRoundRobin(deque<Proceso>& colaRR, list<Proceso>& memoria) {
         cout << endl;
     } else {
         actual.setTiempoRestante(0);
+
+        // En Buddy System mostramos la lista RR DESPUÉS de sacar el proceso terminado
+        if (algoritmoActual == BUDDY_SYSTEM) {
+            MostrarColaRR(colaRR, "Cola RR (Despues)");
+            cout << endl;
+        }
+
         cout << "Descargando proceso ";
         ImprimirItem(actual.getId(), actual.getTamanioProceso(), 0);
         cout << endl;
@@ -249,7 +308,7 @@ void LiberarMemoria(list<Proceso>& memoria, int idProceso) {
             MostrarMemoria(memoria);
             cout << endl;
 
-            // 2. CondensaciÃ³n / FusiÃ³n de huecos adyacentes
+            // 2. Condensación / Fusión de huecos adyacentes
             if (algoritmoActual == PRIMER_AJUSTE) {
                 bool huboCondensacion = false;
 
@@ -279,7 +338,7 @@ void LiberarMemoria(list<Proceso>& memoria, int idProceso) {
                     cout << endl;
                 }
             } else {
-                // FusiÃ³n en cascada de bloques compaÃ±eros (Buddy System)
+                // Fusión en cascada de bloques compañeros (Buddy System)
                 bool huboFusion = false;
                 bool fusionando = true;
 
@@ -319,7 +378,7 @@ void LiberarMemoria(list<Proceso>& memoria, int idProceso) {
     }
 }
 
-// ==================== VISUALIZACIÃ“N ====================
+// ==================== VISUALIZACIÓN ====================
 
 void MostrarMemoria(const list<Proceso>& memoria) {
     int offset = 0;
@@ -331,7 +390,7 @@ void MostrarMemoria(const list<Proceso>& memoria) {
             ImprimirItem(bloque.getId(), tamBloque, (bloque.getId() == 0 ? 0 : bloque.getTiempoRestante()));
             offset += tamBloque;
 
-            // Un Ãºnico '*' justo en la frontera donde se divide la mitad izquierda de la derecha
+            // Un único '*' justo en la frontera donde se divide la mitad izquierda de la derecha
             if (offset == mitadMemoria) {
                 cout << "*";
             }
@@ -345,8 +404,12 @@ void MostrarMemoria(const list<Proceso>& memoria) {
     }
 }
 
-void MostrarColaRR(const deque<Proceso>& colaRR) {
-    cout << "Cola RR";
+void MostrarColaRR(const deque<Proceso>& colaRR, const string& etiqueta) {
+    cout << etiqueta << ":";
+    if (colaRR.empty()) {
+        cout << " (Vacia)";
+        return;
+    }
     for (const auto& p : colaRR) {
         cout << " ";
         ImprimirItem(p.getId(), p.getTamanioProceso(), p.getTiempoRestante());
