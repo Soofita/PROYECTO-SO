@@ -1778,10 +1778,12 @@ int main() {
     window.setView(vistaLogica);
 
     sf::Font font;
-    if (!font.openFromFile("/System/Library/Fonts/Supplemental/Arial.ttf")) {
+
+    if (!font.openFromFile("C:/Windows/Fonts/arial.ttf")) {
         cerr << "No se pudo cargar la fuente Arial.ttf" << endl;
         return 1;
     }
+
 
     sf::Clock relojSimulacion;
 
