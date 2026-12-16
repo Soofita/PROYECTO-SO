@@ -446,6 +446,407 @@ string nombreAlgoritmo() {
     return (modoMemoria == PRIMER_AJUSTE) ? "Primer Ajuste" : "Buddy System";
 }
 
+// Dibuja un anillo que representa la ocupacion de memoria.
+void dibujarAnilloMemoria(
+    sf::RenderWindow& win,
+    float cx,
+    float cy,
+    float radio,
+    float grosor,
+    float porcentaje
+) {
+    // Evitamos porcentajes fuera del rango permitido.
+    porcentaje = std::clamp(porcentaje, 0.f, 100.f);
+
+    const int segmentos = 120;
+    const float PI = 3.14159265f;
+
+    float radioInterno = radio - grosor;
+
+    sf::Color colorOcupado(222, 206, 245);
+    sf::Color colorLibre(224, 244, 232);
+
+    sf::VertexArray vertices(sf::PrimitiveType::Triangles);
+
+    // Agrega un vertice con posicion y color.
+    auto agregarVertice = [&](float x, float y, sf::Color color) {
+        sf::Vertex vertice;
+        vertice.position = sf::Vector2f(x, y);
+        vertice.color = color;
+        vertices.append(vertice);
+    };
+
+    // Dibuja cada segmento del anillo.
+    for (int i = 0; i < segmentos; i++) {
+
+        float angulo1 = (-90.f + i * 360.f / segmentos) * PI / 180.f;
+        float angulo2 = (-90.f + (i + 1) * 360.f / segmentos) * PI / 180.f;
+
+        float x1 = cx + cos(angulo1) * radio;
+        float y1 = cy + sin(angulo1) * radio;
+
+        float x2 = cx + cos(angulo2) * radio;
+        float y2 = cy + sin(angulo2) * radio;
+
+        float x3 = cx + cos(angulo1) * radioInterno;
+        float y3 = cy + sin(angulo1) * radioInterno;
+
+        float x4 = cx + cos(angulo2) * radioInterno;
+        float y4 = cy + sin(angulo2) * radioInterno;
+
+        float avance = (i * 100.f) / segmentos;
+
+        sf::Color color = avance < porcentaje
+            ? colorOcupado
+            : colorLibre;
+
+        // Primer triangulo
+        agregarVertice(x1, y1, color);
+        agregarVertice(x2, y2, color);
+        agregarVertice(x3, y3, color);
+
+        // Segundo triangulo
+        agregarVertice(x3, y3, color);
+        agregarVertice(x2, y2, color);
+        agregarVertice(x4, y4, color);
+    }
+
+    win.draw(vertices);
+}
+
+// Devuelve el color correspondiente al tamaño del bloque.
+sf::Color colorPorTamano(int tam) {
+    switch (tam) {
+        case 32:   return sf::Color(222, 206, 245);
+        case 64:   return sf::Color(248, 198, 212);
+        case 128:  return sf::Color(198, 238, 215);
+        case 256:  return sf::Color(198, 228, 248);
+        case 512:  return sf::Color(250, 232, 192);
+        case 1024: return sf::Color(246, 210, 192);
+        default:   return sf::Color(225, 225, 235);
+    }
+}
+
+// Genera una versión mucho más clara del color original.
+sf::Color aclararColor(sf::Color color) {
+    const float intensidad = 0.12f;
+
+    return sf::Color(
+        static_cast<uint8_t>(255 - (255 - color.r) * intensidad),
+        static_cast<uint8_t>(255 - (255 - color.g) * intensidad),
+        static_cast<uint8_t>(255 - (255 - color.b) * intensidad)
+    );
+}
+
+// Dibuja líneas diagonales dentro de un bloque.
+void dibujarAchurado(
+    sf::RenderWindow& win,
+    float x, float y,
+    float ancho, float alto,
+    sf::Color color
+) {
+    if (ancho <= 0 || alto <= 0) return;
+
+    const float separacion = 10.f;
+
+    sf::VertexArray lineas(sf::PrimitiveType::Lines);
+
+    for (float inicio = -alto; inicio < ancho;
+         inicio += separacion) {
+
+        float x1 = max(0.f, inicio);
+        float x2 = min(ancho, inicio + alto);
+
+        if (x2 <= x1) continue;
+
+        float y1 = alto - (x1 - inicio);
+        float y2 = alto - (x2 - inicio);
+
+        sf::Vertex vertice1;
+        vertice1.position = sf::Vector2f(x + x1, y + y1);
+        vertice1.color = color;
+
+        sf::Vertex vertice2;
+        vertice2.position = sf::Vector2f(x + x2, y + y2);
+        vertice2.color = color;
+
+        lineas.append(vertice1);
+        lineas.append(vertice2);
+    }
+
+    win.draw(lineas);
+}
+
+// Muestra información dependiendo del espacio disponible.
+void dibujarInfoBloque(
+    sf::RenderWindow& win,
+    const sf::Font& font,
+    const Proceso& proceso,
+    float x, float y,
+    float ancho, float alto
+) {
+    string texto;
+    unsigned tamFuente = 12;
+
+    if (ancho < 35.f) {
+        return;
+    }
+
+    if (ancho < 85.f) {
+        if (proceso.getId() == 0) {
+            texto = "Libre";
+        } else {
+            texto = "P" + to_string(proceso.getId());
+        }
+
+        tamFuente = 11;
+    } else {
+        texto = formatoNodoMemoria(proceso);
+        tamFuente = (ancho >= 140.f) ? 14 : 11;
+    }
+
+    sf::Text etiqueta = crearTexto(
+        font,
+        texto,
+        tamFuente,
+        COL_TEXTO,
+        0.f,
+        0.f,
+        false
+    );
+
+    sf::FloatRect bounds = etiqueta.getLocalBounds();
+
+    etiqueta.setOrigin({
+        bounds.position.x + bounds.size.x / 2.f,
+        bounds.position.y + bounds.size.y / 2.f
+    });
+
+    if (bounds.size.x > ancho - 6.f) {
+        texto = proceso.getId() == 0
+            ? "Libre"
+            : "P" + to_string(proceso.getId());
+
+        etiqueta = crearTexto(
+            font, texto, 10,
+            COL_TEXTO, 0.f, 0.f, false
+        );
+
+        bounds = etiqueta.getLocalBounds();
+
+        etiqueta.setOrigin({
+            bounds.position.x + bounds.size.x / 2.f,
+            bounds.position.y + bounds.size.y / 2.f
+        });
+
+        if (bounds.size.x > ancho - 6.f) {
+            return;
+        }
+    }
+
+    etiqueta.setPosition({
+        x + ancho / 2.f,
+        y + alto / 2.f
+    });
+
+    win.draw(etiqueta);
+}
+
+// Dibuja cada bloque y lo resalta al pasar el mouse.
+void dibujarBloqueMemoria(
+    sf::RenderWindow& win,
+    const sf::Font& font,
+    const Proceso& proceso,
+    float x, float y,
+    float ancho, float alto,
+    bool achurado
+) {
+    int tam = proceso.getTamanioBloque();
+
+    sf::Color colorOriginal = colorPorTamano(tam);
+
+    sf::Color fondo = achurado
+        ? aclararColor(colorOriginal)
+        : colorOriginal;
+
+    sf::Vector2i mousePixel = sf::Mouse::getPosition(win);
+    sf::Vector2f mouse = win.mapPixelToCoords(mousePixel);
+
+    bool seleccionado =
+        mouse.x >= x &&
+        mouse.x <= x + ancho &&
+        mouse.y >= y &&
+        mouse.y <= y + alto;
+
+    sf::Color colorBorde = seleccionado
+        ? sf::Color(105, 65, 125)
+        : COL_BORDE;
+
+    float grosor = seleccionado ? 3.f : 1.f;
+
+    dibujarRectangulo(
+        win,
+        x, y,
+        ancho, alto,
+        fondo,
+        colorBorde,
+        grosor
+    );
+
+    if (achurado) {
+        dibujarAchurado(
+            win,
+            x, y,
+            ancho, alto,
+            colorOriginal
+        );
+    }
+
+    dibujarInfoBloque(
+        win,
+        font,
+        proceso,
+        x, y,
+        ancho, alto
+    );
+}
+
+// Muestra los datos completos del bloque bajo el mouse.
+void dibujarTooltipMemoria(
+    sf::RenderWindow& win,
+    const sf::Font& font
+) {
+    sf::Vector2i mousePixel = sf::Mouse::getPosition(win);
+    sf::Vector2f mouse = win.mapPixelToCoords(mousePixel);
+
+    const float mx = 680.f;
+    const float my = 510.f;
+    const float mw = 560.f;
+    const float mh = 115.f;
+
+    if (mouse.x < mx || mouse.x >= mx + mw ||
+        mouse.y < my || mouse.y >= my + mh) {
+        return;
+    }
+
+    float posicionKB =
+        ((mouse.x - mx) / mw) * memoriaTotalKB;
+
+    int offsetKB = 0;
+
+    for (const auto& bloque : memoria) {
+
+        int tam = bloque.getTamanioBloque();
+
+        if (tam <= 0) continue;
+
+        int inicio = offsetKB;
+        int fin = offsetKB + tam;
+
+        if (posicionKB >= inicio && posicionKB < fin) {
+
+            float anchoTooltip = 270.f;
+            float altoTooltip = 145.f;
+
+            float tx = mouse.x + 15.f;
+            float ty = mouse.y - 155.f;
+
+            if (tx + anchoTooltip > ANCHO_VENTANA - 15.f) {
+                tx = mouse.x - anchoTooltip - 15.f;
+            }
+
+            if (ty < 65.f) {
+                ty = mouse.y + 20.f;
+            }
+
+            dibujarRectangulo(
+                win,
+                tx, ty,
+                anchoTooltip,
+                altoTooltip,
+                sf::Color(255, 253, 254),
+                sf::Color(105, 65, 125),
+                2.f
+            );
+
+            win.draw(crearTexto(
+                font,
+                "INFORMACION DEL BLOQUE",
+                15,
+                COL_TEXTO,
+                tx + 12.f,
+                ty + 10.f
+            ));
+
+            if (bloque.getId() == 0) {
+
+                win.draw(crearTexto(
+                    font,
+                    "Estado: Libre",
+                    15,
+                    COL_TEXTO,
+                    tx + 12.f,
+                    ty + 45.f
+                ));
+
+                win.draw(crearTexto(
+                    font,
+                    formatoNodoMemoria(bloque),
+                    17,
+                    COL_TEXTO,
+                    tx + 12.f,
+                    ty + 75.f
+                ));
+
+            } else {
+
+                win.draw(crearTexto(
+                    font,
+                    "ID: " + to_string(bloque.getId()),
+                    15,
+                    COL_TEXTO,
+                    tx + 12.f,
+                    ty + 38.f
+                ));
+
+                win.draw(crearTexto(
+                    font,
+                    "Tamaño original: " +
+                    to_string(bloque.getTamanioProceso()) + " KB",
+                    15,
+                    COL_TEXTO,
+                    tx + 12.f,
+                    ty + 61.f
+                ));
+
+                win.draw(crearTexto(
+                    font,
+                    "Bloque asignado: " +
+                    to_string(bloque.getTamanioBloque()) + " KB",
+                    15,
+                    COL_TEXTO,
+                    tx + 12.f,
+                    ty + 84.f
+                ));
+
+                win.draw(crearTexto(
+                    font,
+                    "Quantum restante: " +
+                    to_string(bloque.getTiempoRestante()),
+                    15,
+                    COL_TEXTO,
+                    tx + 12.f,
+                    ty + 107.f
+                ));
+            }
+
+            return;
+        }
+
+        offsetKB += tam;
+    }
+}
+
 // --- RENDER DE CADA PANTALLA ---
 void renderBienvenida(sf::RenderWindow& win, const sf::Font& font) {
     win.clear(COL_FONDO);
@@ -569,20 +970,32 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
         dibujarGatito(win, 535.f, 195.f, 0.72f, true);
     }
 
+<<<<<<< Updated upstream
     // CUADRANTE 2 (Abajo Izquierda): Estadisticas y Grafica
     dibujarRectangulo(win, 20.f, 420.f, 600.f, 320.f, COL_PANEL, COL_BORDE, 1.5f);
     win.draw(crearTexto(font, "Indicadores de Ejecucion", 20, COL_TEXTO, 40.f, 432.f));
+=======
+    // CUADRANTE 2 (Abajo Izquierda): Estadísticas y Gráfica de Anillo
+    dibujarRectangulo(
+        win,
+        20.f, 420.f,
+        600.f, 320.f,
+        COL_PANEL,
+        COL_BORDE,
+        1.5f
+    );
+>>>>>>> Stashed changes
 
-    int ocupadoKB = 0, huecosLibres = 0;
-    for (const auto& b : memoria) {
-        if (b.getId() == 0) huecosLibres++;
-        else ocupadoKB += b.getTamanioBloque();
-    }
-    int pctMem = (ocupadoKB * 100) / memoriaTotalKB;
-    float tiempoMedio = (totalTerminados > 0) ? (static_cast<float>(sumaTiempoAtencion) / totalTerminados) : 0.f;
-    stringstream ssMed;
-    ssMed << fixed << setprecision(1) << tiempoMedio << "s";
+    win.draw(crearTexto(
+        font,
+        "Indicadores de Ejecución",
+        20,
+        COL_TEXTO,
+        40.f,
+        432.f
+    ));
 
+<<<<<<< Updated upstream
     win.draw(crearTexto(font, "Ocupacion: " + to_string(ocupadoKB) + "/" + to_string(memoriaTotalKB) + " KB (" + to_string(pctMem) + "%)  |  Huecos: " + to_string(huecosLibres), 15, COL_TEXTO, 40.f, 464.f));
     win.draw(crearTexto(font, "Atendidos: " + to_string(totalTerminados) + "  |  En cola: " + to_string(colaRR.size()) + "  |  T. Medio: " + ssMed.str(), 15, COL_TEXTO, 40.f, 488.f));
 
@@ -602,6 +1015,147 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
     }
 
     // CUADRANTE 3 (Arriba Derecha): Cola RR [Id, tamano, cuanto]
+=======
+    int ocupadoKB = 0;
+    int huecosLibres = 0;
+
+    for (const auto& bloque : memoria) {
+        if (bloque.getId() == 0) {
+            huecosLibres++;
+        } else {
+            ocupadoKB += bloque.getTamanioBloque();
+        }
+    }
+
+    int libreKB = memoriaTotalKB - ocupadoKB;
+
+    float porcentaje =
+        memoriaTotalKB > 0
+            ? (static_cast<float>(ocupadoKB) / memoriaTotalKB) * 100.f
+            : 0.f;
+
+    stringstream ssPorcentaje;
+    ssPorcentaje << fixed << setprecision(1) << porcentaje;
+
+    win.draw(crearTexto(
+        font,
+        "Atendidos: " + to_string(totalTerminados) +
+        "   |   En cola: " + to_string(colaRR.size()) +
+        "   |   Huecos: " + to_string(huecosLibres),
+        16,
+        COL_TEXTO,
+        40.f,
+        468.f
+    ));
+
+    win.draw(crearTexto(
+        font,
+        "Uso actual de memoria",
+        17,
+        COL_TEXTO_SUAVE,
+        320.f,
+        505.f,
+        true
+    ));
+
+    dibujarAnilloMemoria(
+        win,
+        320.f, 625.f,
+        78.f,
+        25.f,
+        porcentaje
+    );
+
+    win.draw(crearTexto(
+        font,
+        ssPorcentaje.str() + "%",
+        29,
+        COL_TEXTO,
+        320.f,
+        616.f,
+        true
+    ));
+
+    win.draw(crearTexto(
+        font,
+        "Ocupada",
+        14,
+        COL_TEXTO_SUAVE,
+        320.f,
+        650.f,
+        true
+    ));
+
+    win.draw(crearTexto(
+        font,
+        to_string(ocupadoKB) + " KB",
+        21,
+        COL_TEXTO,
+        120.f,
+        585.f,
+        true
+    ));
+
+    win.draw(crearTexto(
+        font,
+        "Ocupados",
+        15,
+        COL_TEXTO_SUAVE,
+        120.f,
+        615.f,
+        true
+    ));
+
+    dibujarRectangulo(
+        win,
+        109.f, 650.f,
+        22.f, 22.f,
+        sf::Color(222, 206, 245),
+        COL_BORDE,
+        1.f
+    );
+
+    win.draw(crearTexto(
+        font,
+        to_string(libreKB) + " KB",
+        21,
+        COL_TEXTO,
+        520.f,
+        585.f,
+        true
+    ));
+
+    win.draw(crearTexto(
+        font,
+        "Libres",
+        15,
+        COL_TEXTO_SUAVE,
+        520.f,
+        615.f,
+        true
+    ));
+
+    dibujarRectangulo(
+        win,
+        509.f, 650.f,
+        22.f, 22.f,
+        sf::Color(224, 244, 232),
+        COL_BORDE,
+        1.f
+    );
+
+    win.draw(crearTexto(
+        font,
+        "Capacidad total: " + to_string(memoriaTotalKB) + " KB",
+        15,
+        COL_TEXTO_SUAVE,
+        320.f,
+        716.f,
+        true
+    ));
+
+    // CUADRANTE 3 (Arriba Derecha): Cola RR [Id, tamaño, cuanto]
+>>>>>>> Stashed changes
     dibujarRectangulo(win, 660.f, 80.f, 600.f, 300.f, COL_PANEL, COL_BORDE, 1.5f);
     win.draw(crearTexto(font, "Cola RR (" + to_string(colaRR.size()) + " en espera)  [Id, tamano, cuanto]", 18, COL_TEXTO, 680.f, 92.f));
 
@@ -631,23 +1185,39 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
         posLista++;
     }
 
+<<<<<<< Updated upstream
     // CUADRANTE 4 (Abajo Derecha): Mapa de Memoria [Id, tamano, cuanto]
     dibujarRectangulo(win, 660.f, 420.f, 600.f, 320.f, COL_PANEL, COL_BORDE, 1.5f);
     win.draw(crearTexto(font, "Mapa de Memoria: " + to_string(memoriaTotalKB) + " KB  [Id, tamano, cuanto]", 18, COL_TEXTO, 680.f, 432.f));
+=======
+    // CUADRANTE 4 (Abajo Derecha): Mapa de Memoria [Id, tamaño, cuanto]
+    if (modoMemoria == PRIMER_AJUSTE) {
+>>>>>>> Stashed changes
 
-    float mx = 680.f, my = 468.f, mw = 560.f, mh = 95.f;
-    float xAct = mx;
+        dibujarRectangulo(
+            win,
+            660.f, 420.f,
+            600.f, 320.f,
+            COL_PANEL,
+            COL_BORDE,
+            1.5f
+        );
 
-    for (const auto& b : memoria) {
-        int tam = b.getTamanioBloque();
-        float anchoProp = (static_cast<float>(tam) / memoriaTotalKB) * mw;
-        if (anchoProp < 12.f) anchoProp = 12.f;
-        if (xAct + anchoProp > mx + mw) anchoProp = (mx + mw) - xAct;
-        if (anchoProp <= 1.f) break;
+        win.draw(crearTexto(
+            font,
+            "Mapa de Memoria: " + to_string(memoriaTotalKB) + " KB",
+            18,
+            COL_TEXTO,
+            680.f,
+            432.f
+        ));
 
-        sf::Color cBloque = (b.getId() == 0) ? COL_LIBRE : PALETA_PROCESOS[b.getId() % PALETA_PROCESOS.size()];
-        dibujarRectangulo(win, xAct, my, anchoProp, mh, cBloque, COL_BORDE, 1.5f);
+        float mx = 680.f;
+        float my = 468.f;
+        float mw = 560.f;
+        float mh = 95.f;
 
+<<<<<<< Updated upstream
         string etqBarra = formatoNodoMemoria(b);
         if (anchoProp >= 85.f) {
             win.draw(crearTexto(font, etqBarra, 13, COL_TEXTO, xAct + anchoProp / 2.f, my + mh / 2.f, true));
@@ -655,33 +1225,376 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
         else if (anchoProp >= 36.f) {
             string corto = (b.getId() == 0) ? "[0," + to_string(tam) + "]" : "[" + to_string(b.getId()) + "," + to_string(b.getTamanioProceso()) + "]";
             win.draw(crearTexto(font, corto, 11, COL_TEXTO, xAct + anchoProp / 2.f, my + mh / 2.f, true));
+=======
+        float xAct = mx;
+
+        for (const auto& bloque : memoria) {
+
+            int tam = bloque.getTamanioBloque();
+
+            float anchoProp =
+                (static_cast<float>(tam) / memoriaTotalKB) * mw;
+
+            if (anchoProp <= 0.f) {
+                continue;
+            }
+
+            sf::Color colorBloque;
+
+            if (bloque.getId() == 0) {
+                colorBloque = COL_LIBRE;
+            } else {
+                colorBloque = PALETA_PROCESOS[
+                    bloque.getId() % PALETA_PROCESOS.size()
+                ];
+            }
+
+            dibujarRectangulo(
+                win,
+                xAct,
+                my,
+                anchoProp,
+                mh,
+                colorBloque,
+                COL_BORDE,
+                1.5f
+            );
+
+            string etiqueta = formatoNodoMemoria(bloque);
+
+            if (anchoProp >= 85.f) {
+
+                win.draw(crearTexto(
+                    font,
+                    etiqueta,
+                    13,
+                    COL_TEXTO,
+                    xAct + anchoProp / 2.f,
+                    my + mh / 2.f,
+                    true
+                ));
+
+            } else if (anchoProp >= 36.f) {
+
+                string corto;
+
+                if (bloque.getId() == 0) {
+                    corto = "Libre";
+                } else {
+                    corto = "P" + to_string(bloque.getId());
+                }
+
+                win.draw(crearTexto(
+                    font,
+                    corto,
+                    11,
+                    COL_TEXTO,
+                    xAct + anchoProp / 2.f,
+                    my + mh / 2.f,
+                    true
+                ));
+            }
+
+            xAct += anchoProp;
+>>>>>>> Stashed changes
         }
 
-        xAct += anchoProp;
-    }
+        win.draw(crearTexto(
+            font,
+            "Información del bloque seleccionado:",
+            17,
+            COL_TEXTO,
+            680.f,
+            580.f
+        ));
 
+<<<<<<< Updated upstream
     win.draw(crearTexto(font, "Secuencia en memoria (Izquierda -> Derecha):", 15, COL_TEXTO_SUAVE, 680.f, 575.f));
+=======
+        dibujarRectangulo(
+            win,
+            680.f, 615.f,
+            560.f, 95.f,
+            COL_LIBRE,
+            COL_BORDE,
+            1.5f
+        );
+>>>>>>> Stashed changes
 
-    int colDet = 0, filaDet = 0;
-    for (const auto& b : memoria) {
-        if (filaDet >= 5) break;
-        float dx = 680.f + colDet * 282.f;
-        float dy = 602.f + filaDet * 25.f;
+        sf::Vector2i mousePixelPA = sf::Mouse::getPosition(win);
+        sf::Vector2f mousePA = win.mapPixelToCoords(mousePixelPA);
 
-        sf::Color cMini = (b.getId() == 0) ? COL_LIBRE : PALETA_PROCESOS[b.getId() % PALETA_PROCESOS.size()];
-        dibujarRectangulo(win, dx, dy + 2.f, 15.f, 15.f, cMini, COL_BORDE, 1.f);
+        const float barraX = 680.f;
+        const float barraY = 468.f;
+        const float barraAncho = 560.f;
+        const float barraAlto = 95.f;
 
-        string textoNodo = formatoNodoMemoria(b);
-        if (modoMemoria == BUDDY_SYSTEM && b.getId() != 0) {
-            textoNodo += " (Bloque " + to_string(b.getTamanioBloque()) + "K)";
+        bool mouseSobreMemoria =
+            mousePA.x >= barraX &&
+            mousePA.x < barraX + barraAncho &&
+            mousePA.y >= barraY &&
+            mousePA.y < barraY + barraAlto;
+
+        bool bloqueEncontrado = false;
+
+        if (mouseSobreMemoria) {
+
+            float posicionKB =
+                ((mousePA.x - barraX) / barraAncho) * memoriaTotalKB;
+
+            int offsetKB = 0;
+
+            for (const auto& bloque : memoria) {
+
+                int tam = bloque.getTamanioBloque();
+
+                if (tam <= 0) continue;
+
+                int inicio = offsetKB;
+                int fin = offsetKB + tam;
+
+                if (posicionKB >= inicio && posicionKB < fin) {
+
+                    bloqueEncontrado = true;
+
+                    sf::Color colorSeleccionado;
+
+                    if (bloque.getId() == 0) {
+                        colorSeleccionado = COL_LIBRE;
+                    } else {
+                        colorSeleccionado = PALETA_PROCESOS[
+                            bloque.getId() % PALETA_PROCESOS.size()
+                        ];
+                    }
+
+                    dibujarRectangulo(
+                        win,
+                        705.f, 640.f,
+                        45.f, 45.f,
+                        colorSeleccionado,
+                        COL_BORDE,
+                        2.f
+                    );
+
+                    string informacion;
+
+                    if (bloque.getId() == 0) {
+                        informacion =
+                            "Libre " + formatoNodoMemoria(bloque);
+                    } else {
+                        informacion = formatoNodoMemoria(bloque);
+                    }
+
+                    win.draw(crearTexto(
+                        font,
+                        informacion,
+                        24,
+                        COL_TEXTO,
+                        775.f,
+                        632.f
+                    ));
+
+                    win.draw(crearTexto(
+                        font,
+                        "[ID, tamaño, quantum restante]",
+                        15,
+                        COL_TEXTO_SUAVE,
+                        775.f,
+                        670.f
+                    ));
+
+                    break;
+                }
+
+                offsetKB += tam;
+            }
         }
-        win.draw(crearTexto(font, textoNodo, 14, COL_TEXTO, dx + 22.f, dy));
 
-        colDet++;
-        if (colDet >= 2) {
-            colDet = 0;
-            filaDet++;
+        if (!bloqueEncontrado) {
+
+            win.draw(crearTexto(
+                font,
+                "Pasa el cursor sobre un bloque de memoria",
+                18,
+                COL_TEXTO_SUAVE,
+                960.f,
+                650.f,
+                true
+            ));
         }
+
+    } else if (modoMemoria == BUDDY_SYSTEM) {
+
+        dibujarRectangulo(
+            win,
+            660.f, 420.f,
+            600.f, 320.f,
+            COL_PANEL,
+            COL_BORDE,
+            1.5f
+        );
+
+        win.draw(crearTexto(
+            font,
+            "Mapa de Memoria: " + to_string(memoriaTotalKB) + " KB",
+            19,
+            COL_TEXTO,
+            680.f,
+            432.f
+        ));
+
+        const float mx = 680.f;
+        const float my = 510.f;
+        const float mw = 560.f;
+        const float mh = 115.f;
+
+        const float mitadVisual = mw / 2.f;
+        const int mitadKB = memoriaTotalKB / 2;
+
+        win.draw(crearTexto(
+            font,
+            "Mitad izquierda",
+            15,
+            COL_TEXTO,
+            mx + mitadVisual / 2.f,
+            477.f,
+            true
+        ));
+
+        win.draw(crearTexto(
+            font,
+            "Mitad derecha (achurada)",
+            15,
+            COL_TEXTO,
+            mx + mitadVisual + mitadVisual / 2.f,
+            477.f,
+            true
+        ));
+
+        int offsetKB = 0;
+
+        for (const auto& bloque : memoria) {
+
+            int tam = bloque.getTamanioBloque();
+
+            if (tam <= 0) continue;
+
+            float x = mx +
+                (static_cast<float>(offsetKB) / memoriaTotalKB) * mw;
+
+            int inicio = offsetKB;
+            int fin = offsetKB + tam;
+
+            if (inicio < mitadKB) {
+
+                int finIzquierdo = min(fin, mitadKB);
+
+                float anchoIzquierdo =
+                    (static_cast<float>(finIzquierdo - inicio)
+                    / memoriaTotalKB) * mw;
+
+                dibujarBloqueMemoria(
+                    win,
+                    font,
+                    bloque,
+                    x,
+                    my,
+                    anchoIzquierdo,
+                    mh,
+                    false
+                );
+            }
+
+            if (fin > mitadKB) {
+
+                int inicioDerecho = max(inicio, mitadKB);
+
+                float xDerecho = mx +
+                    (static_cast<float>(inicioDerecho)
+                    / memoriaTotalKB) * mw;
+
+                float anchoDerecho =
+                    (static_cast<float>(fin - inicioDerecho)
+                    / memoriaTotalKB) * mw;
+
+                dibujarBloqueMemoria(
+                    win,
+                    font,
+                    bloque,
+                    xDerecho,
+                    my,
+                    anchoDerecho,
+                    mh,
+                    true
+                );
+            }
+
+            offsetKB += tam;
+        }
+
+        sf::RectangleShape divisionCentral({2.f, mh + 12.f});
+
+        divisionCentral.setPosition({
+            mx + mitadVisual - 1.f,
+            my - 6.f
+        });
+
+        divisionCentral.setFillColor(
+            sf::Color(135, 112, 128)
+        );
+
+        win.draw(divisionCentral);
+
+        win.draw(crearTexto(
+            font,
+            to_string(mitadKB) + " KB",
+            13,
+            COL_TEXTO_SUAVE,
+            mx + mitadVisual,
+            my + mh + 14.f,
+            true
+        ));
+
+        win.draw(crearTexto(
+            font,
+            "Colores según tamaño del bloque:",
+            15,
+            COL_TEXTO,
+            680.f,
+            668.f
+        ));
+
+        const int tamanos[] = {
+            32, 64, 128, 256, 512, 1024
+        };
+
+        for (int i = 0; i < 6; i++) {
+
+            float lx = 685.f + i * 91.f;
+            float ly = 700.f;
+
+            dibujarRectangulo(
+                win,
+                lx,
+                ly,
+                17.f,
+                17.f,
+                colorPorTamano(tamanos[i]),
+                COL_BORDE,
+                1.f
+            );
+
+            win.draw(crearTexto(
+                font,
+                to_string(tamanos[i]) + "K",
+                12,
+                COL_TEXTO,
+                lx + 21.f,
+                ly
+            ));
+        }
+
+        dibujarTooltipMemoria(win, font);
     }
 }
 
@@ -696,19 +1609,23 @@ void renderGracias(sf::RenderWindow& win, const sf::Font& font) {
     dibujarRectangulo(win, 275.f, 185.f, 730.f, 195.f, COL_LIBRE, COL_BORDE, 1.5f);
     win.draw(crearTexto(font, "RESUMEN ESTADISTICO DE LA EJECUCION", 20, COL_TEXTO, 640.f, 212.f, true));
 
-    float tiempoMedio = (totalTerminados > 0) ? (static_cast<float>(sumaTiempoAtencion) / totalTerminados) : 0.f;
     float promOcupacion = 0.f;
     for (float v : historialUsoMemoria) promOcupacion += v;
     if (!historialUsoMemoria.empty()) promOcupacion /= historialUsoMemoria.size();
 
-    stringstream ssMed, ssOcup;
-    ssMed << fixed << setprecision(2) << tiempoMedio << " segundos";
+    stringstream ssOcup;
     ssOcup << fixed << setprecision(1) << promOcupacion << "%";
 
+<<<<<<< Updated upstream
     win.draw(crearTexto(font, "- Algoritmo utilizado: " + nombreAlgoritmo() + " + Round Robin", 18, COL_TEXTO, 310.f, 248.f));
     win.draw(crearTexto(font, "- Total de procesos atendidos (terminados): " + to_string(totalTerminados) + " de " + to_string(totalCreados) + " creados", 18, COL_TEXTO, 310.f, 280.f));
     win.draw(crearTexto(font, "- Tiempo medio de atencion por proceso: " + ssMed.str(), 18, COL_TEXTO, 310.f, 312.f));
     win.draw(crearTexto(font, "- Porcentaje promedio de ocupacion de memoria: " + ssOcup.str(), 18, COL_TEXTO, 310.f, 344.f));
+=======
+    win.draw(crearTexto(font, "• Algoritmo utilizado: " + nombreAlgoritmo() + " + Round Robin", 18, COL_TEXTO, 310.f, 248.f));
+    win.draw(crearTexto(font, "• Total de procesos atendidos (terminados): " + to_string(totalTerminados) + " de " + to_string(totalCreados) + " creados", 18, COL_TEXTO, 310.f, 280.f));
+    win.draw(crearTexto(font, "• Porcentaje promedio de ocupación de memoria: " + ssOcup.str(), 18, COL_TEXTO, 310.f, 312.f));
+>>>>>>> Stashed changes
 
     dibujarGatito(win, 640.f, 465.f, 0.95f, true);
     win.draw(crearTexto(font, "zZZ", 26, COL_TEXTO_SUAVE, 710.f, 415.f));
