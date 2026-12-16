@@ -93,7 +93,7 @@ string formatoNodoMemoria(const Proceso& b) {
     return "[" + to_string(b.getId()) + ", " + to_string(b.getTamanioProceso()) + ", " + to_string(b.getTiempoRestante()) + "]";
 }
 
-// --- DIBUJO DE MARCOS DE CUADRITOS Y GATITOS ---
+// --- DIBUJO DE MARCOS DE CUADRITOS, GATITOS Y CENICIENTA ---
 void dibujarMarcoExterior(sf::RenderWindow& win) {
     const float tam = 40.f;
     const int cols = 32;
@@ -207,6 +207,181 @@ void dibujarGatito(sf::RenderWindow& win, float cx, float cy, float escala = 1.f
     c1.setFillColor(sf::Color(255, 182, 198, 190));
     c2.setFillColor(sf::Color(255, 182, 198, 190));
     win.draw(c1); win.draw(c2);
+}
+
+// Dibuja a Cenicienta en estilo pastel con su vestido azul y zapatilla de cristal
+void dibujarCenicienta(sf::RenderWindow& win, float cx, float cy, float escala = 1.f) {
+    sf::Color colRubio   (252, 224, 132);
+    sf::Color colPiel    (255, 228, 212);
+    sf::Color colVestido (175, 218, 248);
+    sf::Color colVestido2(212, 238, 255);
+    sf::Color colGuante  (252, 252, 255);
+    sf::Color colCristal (195, 242, 255);
+
+    // Chongo rubio arriba
+    sf::CircleShape chongo(14.f * escala);
+    chongo.setOrigin({14.f * escala, 14.f * escala});
+    chongo.setPosition({cx, cy - 64.f * escala});
+    chongo.setFillColor(colRubio);
+    chongo.setOutlineThickness(1.8f);
+    chongo.setOutlineColor(COL_TEXTO);
+    win.draw(chongo);
+
+    // Diadema azul pastel
+    sf::RectangleShape diadema({26.f * escala, 5.f * escala});
+    diadema.setOrigin({13.f * escala, 2.5f * escala});
+    diadema.setPosition({cx, cy - 51.f * escala});
+    diadema.setFillColor(colVestido);
+    diadema.setOutlineThickness(1.5f);
+    diadema.setOutlineColor(COL_TEXTO);
+    win.draw(diadema);
+
+    // Cabello base
+    sf::CircleShape pelo(24.f * escala);
+    pelo.setOrigin({24.f * escala, 24.f * escala});
+    pelo.setPosition({cx, cy - 32.f * escala});
+    pelo.setFillColor(colRubio);
+    pelo.setOutlineThickness(1.8f);
+    pelo.setOutlineColor(COL_TEXTO);
+    win.draw(pelo);
+
+    // Falda amplia del vestido azul
+    sf::ConvexShape falda;
+    falda.setPointCount(5);
+    falda.setPoint(0, {cx - 14.f * escala, cy + 12.f * escala});
+    falda.setPoint(1, {cx + 14.f * escala, cy + 12.f * escala});
+    falda.setPoint(2, {cx + 46.f * escala, cy + 76.f * escala});
+    falda.setPoint(3, {cx,                 cy + 82.f * escala});
+    falda.setPoint(4, {cx - 46.f * escala, cy + 76.f * escala});
+    falda.setFillColor(colVestido);
+    falda.setOutlineThickness(2.f);
+    falda.setOutlineColor(COL_TEXTO);
+    win.draw(falda);
+
+    // Olán / drapeado claro en la cadera
+    sf::CircleShape olanIzq(15.f * escala), olanDer(15.f * escala);
+    olanIzq.setOrigin({15.f * escala, 15.f * escala});
+    olanDer.setOrigin({15.f * escala, 15.f * escala});
+    olanIzq.setPosition({cx - 15.f * escala, cy + 24.f * escala});
+    olanDer.setPosition({cx + 15.f * escala, cy + 24.f * escala});
+    olanIzq.setFillColor(colVestido2);
+    olanDer.setFillColor(colVestido2);
+    olanIzq.setOutlineThickness(1.5f); olanIzq.setOutlineColor(COL_TEXTO);
+    olanDer.setOutlineThickness(1.5f); olanDer.setOutlineColor(COL_TEXTO);
+    win.draw(olanIzq);
+    win.draw(olanDer);
+
+    // Corsé
+    sf::ConvexShape corse;
+    corse.setPointCount(4);
+    corse.setPoint(0, {cx - 13.f * escala, cy - 8.f * escala});
+    corse.setPoint(1, {cx + 13.f * escala, cy - 8.f * escala});
+    corse.setPoint(2, {cx + 10.f * escala, cy + 15.f * escala});
+    corse.setPoint(3, {cx - 10.f * escala, cy + 15.f * escala});
+    corse.setFillColor(sf::Color(145, 198, 240));
+    corse.setOutlineThickness(1.8f);
+    corse.setOutlineColor(COL_TEXTO);
+    win.draw(corse);
+
+    // Mangas bombachas
+    sf::CircleShape mangaIzq(7.f * escala), mangaDer(7.f * escala);
+    mangaIzq.setPosition({cx - 23.f * escala, cy - 10.f * escala});
+    mangaDer.setPosition({cx + 9.f * escala,  cy - 10.f * escala});
+    mangaIzq.setFillColor(colVestido2);
+    mangaDer.setFillColor(colVestido2);
+    mangaIzq.setOutlineThickness(1.5f); mangaIzq.setOutlineColor(COL_TEXTO);
+    mangaDer.setOutlineThickness(1.5f); mangaDer.setOutlineColor(COL_TEXTO);
+    win.draw(mangaIzq);
+    win.draw(mangaDer);
+
+    // Brazos con guantes largos blancos
+    sf::RectangleShape brazoIzq({5.f * escala, 22.f * escala});
+    brazoIzq.setPosition({cx - 18.f * escala, cy + 2.f * escala});
+    brazoIzq.setRotation(sf::degrees(18.f));
+    brazoIzq.setFillColor(colGuante);
+    brazoIzq.setOutlineThickness(1.3f); brazoIzq.setOutlineColor(COL_TEXTO);
+
+    sf::RectangleShape brazoDer({5.f * escala, 22.f * escala});
+    brazoDer.setPosition({cx + 13.f * escala, cy + 3.f * escala});
+    brazoDer.setRotation(sf::degrees(-18.f));
+    brazoDer.setFillColor(colGuante);
+    brazoDer.setOutlineThickness(1.3f); brazoDer.setOutlineColor(COL_TEXTO);
+    win.draw(brazoIzq);
+    win.draw(brazoDer);
+
+    // Cara
+    sf::CircleShape cara(21.f * escala);
+    cara.setOrigin({21.f * escala, 21.f * escala});
+    cara.setPosition({cx, cy - 30.f * escala});
+    cara.setFillColor(colPiel);
+    cara.setOutlineThickness(1.8f);
+    cara.setOutlineColor(COL_TEXTO);
+    win.draw(cara);
+
+    // Fleco rubio
+    sf::ConvexShape fleco;
+    fleco.setPointCount(4);
+    fleco.setPoint(0, {cx - 20.f * escala, cy - 34.f * escala});
+    fleco.setPoint(1, {cx - 6.f * escala,  cy - 51.f * escala});
+    fleco.setPoint(2, {cx + 20.f * escala, cy - 36.f * escala});
+    fleco.setPoint(3, {cx,                 cy - 41.f * escala});
+    fleco.setFillColor(colRubio);
+    fleco.setOutlineThickness(1.5f);
+    fleco.setOutlineColor(COL_TEXTO);
+    win.draw(fleco);
+
+    // Gargantilla negra clásica de Cenicienta
+    sf::RectangleShape choker({14.f * escala, 3.f * escala});
+    choker.setOrigin({7.f * escala, 1.5f * escala});
+    choker.setPosition({cx, cy - 9.f * escala});
+    choker.setFillColor(COL_TEXTO);
+    win.draw(choker);
+
+    // Ojos azules y brillos
+    sf::CircleShape ojo1(3.2f * escala), ojo2(3.2f * escala), b1(1.2f * escala), b2(1.2f * escala);
+    ojo1.setPosition({cx - 10.f * escala, cy - 33.f * escala});
+    ojo2.setPosition({cx + 4.f * escala,  cy - 33.f * escala});
+    ojo1.setFillColor(sf::Color(65, 125, 185));
+    ojo2.setFillColor(sf::Color(65, 125, 185));
+    b1.setPosition({cx - 9.f * escala, cy - 32.f * escala});
+    b2.setPosition({cx + 5.f * escala, cy - 32.f * escala});
+    b1.setFillColor(sf::Color::White);
+    b2.setFillColor(sf::Color::White);
+    win.draw(ojo1); win.draw(ojo2); win.draw(b1); win.draw(b2);
+
+    // Chapitas y sonrisita
+    sf::CircleShape ch1(3.5f * escala), ch2(3.5f * escala);
+    ch1.setPosition({cx - 15.f * escala, cy - 26.f * escala});
+    ch2.setPosition({cx + 8.f * escala,  cy - 26.f * escala});
+    ch1.setFillColor(sf::Color(255, 175, 192, 180));
+    ch2.setFillColor(sf::Color(255, 175, 192, 180));
+    win.draw(ch1); win.draw(ch2);
+
+    sf::CircleShape boca(3.f * escala);
+    boca.setPosition({cx - 3.f * escala, cy - 23.f * escala});
+    boca.setFillColor(sf::Color(232, 125, 145));
+    win.draw(boca);
+
+    // Zapatilla de cristal asomando abajo
+    sf::ConvexShape zapatilla;
+    zapatilla.setPointCount(4);
+    zapatilla.setPoint(0, {cx + 12.f * escala, cy + 79.f * escala});
+    zapatilla.setPoint(1, {cx + 26.f * escala, cy + 83.f * escala});
+    zapatilla.setPoint(2, {cx + 23.f * escala, cy + 88.f * escala});
+    zapatilla.setPoint(3, {cx + 10.f * escala, cy + 87.f * escala});
+    zapatilla.setFillColor(colCristal);
+    zapatilla.setOutlineThickness(1.5f);
+    zapatilla.setOutlineColor(sf::Color(90, 155, 205));
+    win.draw(zapatilla);
+
+    // Destellitos mágicos alrededor
+    sf::CircleShape estrella1(2.5f * escala), estrella2(2.f * escala);
+    estrella1.setPosition({cx - 46.f * escala, cy + 20.f * escala});
+    estrella2.setPosition({cx + 42.f * escala, cy + 32.f * escala});
+    estrella1.setFillColor(sf::Color(255, 215, 115));
+    estrella2.setFillColor(sf::Color(165, 225, 255));
+    win.draw(estrella1);
+    win.draw(estrella2);
 }
 
 // --- LÓGICA DE MEMORIA (PRIMER AJUSTE Y BUDDY SYSTEM) ---
@@ -902,6 +1077,10 @@ void renderMenu(sf::RenderWindow& win, const sf::Font& font) {
     win.draw(crearTexto(font, "Tamaño máximo del cuanto por proceso:", 19, COL_TEXTO, 315.f, 514.f));
     dibujarRectangulo(win, 765.f, 507.f, 200.f, 38.f, campoActivo == 3 ? sf::Color(255, 250, 225) : COL_LIBRE, campoActivo == 3 ? sf::Color(210, 115, 145) : COL_BORDE, 2.f);
     win.draw(crearTexto(font, inputMaxCuanto + (campoActivo == 3 ? "|" : ""), 19, COL_TEXTO, 780.f, 514.f));
+
+    // Cenicienta decorativa en el lado izquierdo del menú
+    dibujarCenicienta(win, 135.f, 545.f, 1.15f);
+    win.draw(crearTexto(font, "Cenicienta", 14, sf::Color(115, 165, 210), 135.f, 658.f, true));
 
     if (!mensajeErrorMenu.empty()) {
         win.draw(crearTexto(font, mensajeErrorMenu, 15, sf::Color(195, 65, 85), 640.f, 562.f, true));
