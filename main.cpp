@@ -9,27 +9,26 @@
 #include <ctime>
 #include <cmath>
 #include <algorithm>
-#include <cctype>
 #include "proceso.hpp"
 
 using namespace std;
 
-// --- CONFIGURACION GENERAL ---
+// --- CONFIGURACIÓN GENERAL ---
 const unsigned int ANCHO_VENTANA = 1280;
-const unsigned int ALTO_VENTANA = 760;
-const int TAM_MIN_SPLIT = 32; // Requerimiento: Tamano minimo de split 32 KB
+const unsigned int ALTO_VENTANA  = 760;
+const int TAM_MIN_SPLIT = 32; // Requerimiento: Tamaño mínimo de split 32 KB
 
-// --- PALETA DE COLORES PASTEL ARMONICA ---
-const sf::Color COL_FONDO(253, 248, 250);
-const sf::Color COL_PANEL(255, 253, 254);
-const sf::Color COL_BORDE(135, 112, 128);
-const sf::Color COL_TEXTO(72, 58, 70);
-const sf::Color COL_TEXTO_SUAVE(130, 112, 126);
-const sf::Color COL_LIBRE(242, 247, 244);
-const sf::Color COL_ACTIVO_ROSA(248, 198, 212);
-const sf::Color COL_ACTIVO_AZUL(198, 228, 248);
-const sf::Color COL_ACTIVO_VERDE(198, 238, 215);
-const sf::Color COL_ACTIVO_LILA(222, 206, 245);
+// --- PALETA DE COLORES PASTEL ARMÓNICA ---
+const sf::Color COL_FONDO        (253, 248, 250);
+const sf::Color COL_PANEL        (255, 253, 254);
+const sf::Color COL_BORDE        (135, 112, 128);
+const sf::Color COL_TEXTO        (72, 58, 70);
+const sf::Color COL_TEXTO_SUAVE  (130, 112, 126);
+const sf::Color COL_LIBRE        (242, 247, 244);
+const sf::Color COL_ACTIVO_ROSA  (248, 198, 212);
+const sf::Color COL_ACTIVO_AZUL  (198, 228, 248);
+const sf::Color COL_ACTIVO_VERDE (198, 238, 215);
+const sf::Color COL_ACTIVO_LILA  (222, 206, 245);
 
 const vector<sf::Color> BLOQUES_MARCO = {
     sf::Color(246, 196, 210), // Rosa sakura
@@ -50,24 +49,25 @@ const vector<sf::Color> PALETA_PROCESOS = {
     sf::Color(198, 242, 242)
 };
 
-// --- ESTADOS Y ALGORITMOS (SOLO PRIMER AJUSTE Y BUDDY SYSTEM) ---
+// --- ESTADOS Y ALGORITMOS (SIN VALORES PREDETERMINADOS) ---
 enum Pantalla { PANTALLA_BIENVENIDA, PANTALLA_MENU, PANTALLA_SIMULACION, PANTALLA_GRACIAS };
-enum ModoMemoria { PRIMER_AJUSTE = 1, BUDDY_SYSTEM = 2 };
+enum ModoMemoria { NINGUN_MODO = 0, PRIMER_AJUSTE = 1, BUDDY_SYSTEM = 2 };
 
 Pantalla pantallaActual = PANTALLA_BIENVENIDA;
-ModoMemoria modoMemoria = BUDDY_SYSTEM;
-int memoriaTotalKB = 1024; // 1MB = 1024, 4MB = 4096, 8MB = 8192
-int quantumSistema = 3;
-int tamMaxProceso = 256;
-int maxCuantoProc = 10;
+ModoMemoria modoMemoria = NINGUN_MODO;
+int memoriaTotalKB  = 0; // 0 = sin seleccionar (1024, 4096, 8192)
+int quantumSistema  = 0;
+int tamMaxProceso   = 0;
+int maxCuantoProc   = 0;
 
-// Inputs de texto del menu (inician vacios para escribir facil)
-string inputQuantum = "";
-string inputTamMax = "";
+// Inputs de texto del menú (inician vacíos)
+string inputQuantum   = "";
+string inputTamMax    = "";
 string inputMaxCuanto = "";
 int campoActivo = 0; // 1 = quantum, 2 = tamMax, 3 = maxCuanto
+string mensajeErrorMenu = "";
 
-// Estructuras de simulacion
+// Estructuras de simulación
 list<Proceso> memoria;
 list<Proceso> colaRR;
 Proceso* enCPU = nullptr;
@@ -81,7 +81,7 @@ int scrollColaRR = 0;
 int intervaloTickMs = 800;
 vector<float> historialUsoMemoria;
 
-// --- FORMATEO OBLIGATORIO DEL PDF: [Id, tamano, cuanto] ---
+// --- FORMATEO OBLIGATORIO DEL PDF: [Id, tamaño, cuanto] ---
 string formatoProceso(int id, int tam, int cuanto) {
     return "[" + to_string(id) + ", " + to_string(tam) + ", " + to_string(cuanto) + "]";
 }
@@ -93,10 +93,6 @@ string formatoNodoMemoria(const Proceso& b) {
     return "[" + to_string(b.getId()) + ", " + to_string(b.getTamanioProceso()) + ", " + to_string(b.getTiempoRestante()) + "]";
 }
 
-bool dentroRect(float px, float py, float x, float y, float w, float h) {
-    return (px >= x && px <= x + w && py >= y && py <= y + h);
-}
-
 // --- DIBUJO DE MARCOS DE CUADRITOS Y GATITOS ---
 void dibujarMarcoExterior(sf::RenderWindow& win) {
     const float tam = 40.f;
@@ -106,8 +102,8 @@ void dibujarMarcoExterior(sf::RenderWindow& win) {
     for (int c = 0; c < cols; ++c) {
         for (int f = 0; f < filas; ++f) {
             if (f == 0 || f == filas - 1 || c == 0 || c == cols - 1) {
-                sf::RectangleShape bloque({ tam, tam });
-                bloque.setPosition({ c * tam, f * tam });
+                sf::RectangleShape bloque({tam, tam});
+                bloque.setPosition({c * tam, f * tam});
                 bloque.setFillColor(BLOQUES_MARCO[(c * 3 + f * 5) % BLOQUES_MARCO.size()]);
                 bloque.setOutlineThickness(1.5f);
                 bloque.setOutlineColor(sf::Color(115, 98, 110));
@@ -129,8 +125,8 @@ void dibujarMarcoCuadrantes(sf::RenderWindow& win) {
             bool cruzHorz = (f == 19 || f == 20);
 
             if (bordeExt || cruzVert || cruzHorz) {
-                sf::RectangleShape bloque({ tam, tam });
-                bloque.setPosition({ c * tam, f * tam });
+                sf::RectangleShape bloque({tam, tam});
+                bloque.setPosition({c * tam, f * tam});
                 bloque.setFillColor(BLOQUES_MARCO[(c * 2 + f * 3) % BLOQUES_MARCO.size()]);
                 bloque.setOutlineThickness(1.f);
                 bloque.setOutlineColor(sf::Color(135, 115, 128));
@@ -142,17 +138,17 @@ void dibujarMarcoCuadrantes(sf::RenderWindow& win) {
 
 void dibujarGatito(sf::RenderWindow& win, float cx, float cy, float escala = 1.f, bool durmiendo = false) {
     sf::CircleShape cuerpo(42.f * escala);
-    cuerpo.setScale({ 1.2f, 0.85f });
-    cuerpo.setOrigin({ 42.f * escala, 42.f * escala });
-    cuerpo.setPosition({ cx, cy + 36.f * escala });
+    cuerpo.setScale({1.2f, 0.85f});
+    cuerpo.setOrigin({42.f * escala, 42.f * escala});
+    cuerpo.setPosition({cx, cy + 36.f * escala});
     cuerpo.setFillColor(sf::Color(246, 236, 232));
     cuerpo.setOutlineThickness(2.f);
     cuerpo.setOutlineColor(COL_TEXTO);
     win.draw(cuerpo);
 
     sf::CircleShape cabeza(52.f * escala);
-    cabeza.setOrigin({ 52.f * escala, 52.f * escala });
-    cabeza.setPosition({ cx, cy });
+    cabeza.setOrigin({52.f * escala, 52.f * escala});
+    cabeza.setPosition({cx, cy});
     cabeza.setFillColor(sf::Color(252, 247, 245));
     cabeza.setOutlineThickness(2.f);
     cabeza.setOutlineColor(COL_TEXTO);
@@ -160,24 +156,24 @@ void dibujarGatito(sf::RenderWindow& win, float cx, float cy, float escala = 1.f
 
     sf::ConvexShape o1, o2;
     o1.setPointCount(3);
-    o1.setPoint(0, { cx - 46.f * escala, cy - 22.f * escala });
-    o1.setPoint(1, { cx - 36.f * escala, cy - 68.f * escala });
-    o1.setPoint(2, { cx - 10.f * escala, cy - 44.f * escala });
+    o1.setPoint(0, {cx - 46.f * escala, cy - 22.f * escala});
+    o1.setPoint(1, {cx - 36.f * escala, cy - 68.f * escala});
+    o1.setPoint(2, {cx - 10.f * escala, cy - 44.f * escala});
     o1.setFillColor(sf::Color(240, 218, 215));
     o1.setOutlineThickness(2.f); o1.setOutlineColor(COL_TEXTO);
 
     o2.setPointCount(3);
-    o2.setPoint(0, { cx + 46.f * escala, cy - 22.f * escala });
-    o2.setPoint(1, { cx + 36.f * escala, cy - 68.f * escala });
-    o2.setPoint(2, { cx + 10.f * escala, cy - 44.f * escala });
+    o2.setPoint(0, {cx + 46.f * escala, cy - 22.f * escala});
+    o2.setPoint(1, {cx + 36.f * escala, cy - 68.f * escala});
+    o2.setPoint(2, {cx + 10.f * escala, cy - 44.f * escala});
     o2.setFillColor(sf::Color(252, 247, 245));
     o2.setOutlineThickness(2.f); o2.setOutlineColor(COL_TEXTO);
     win.draw(o1); win.draw(o2);
 
     sf::CircleShape m1(11.f * escala), m2(11.f * escala), mc(5.f * escala);
-    m1.setPosition({ cx + 16.f * escala, cy - 62.f * escala });
-    m2.setPosition({ cx + 33.f * escala, cy - 54.f * escala });
-    mc.setPosition({ cx + 29.f * escala, cy - 54.f * escala });
+    m1.setPosition({cx + 16.f * escala, cy - 62.f * escala});
+    m2.setPosition({cx + 33.f * escala, cy - 54.f * escala});
+    mc.setPosition({cx + 29.f * escala, cy - 54.f * escala});
     m1.setFillColor(COL_ACTIVO_ROSA);
     m2.setFillColor(COL_ACTIVO_ROSA);
     mc.setFillColor(sf::Color(232, 145, 170));
@@ -187,36 +183,35 @@ void dibujarGatito(sf::RenderWindow& win, float cx, float cy, float escala = 1.f
 
     if (!durmiendo) {
         sf::CircleShape ojo1(7.f * escala), ojo2(7.f * escala), b1(2.5f * escala), b2(2.5f * escala);
-        ojo1.setPosition({ cx - 26.f * escala, cy - 8.f * escala });
-        ojo2.setPosition({ cx + 12.f * escala, cy - 8.f * escala });
+        ojo1.setPosition({cx - 26.f * escala, cy - 8.f * escala});
+        ojo2.setPosition({cx + 12.f * escala, cy - 8.f * escala});
         ojo1.setFillColor(COL_TEXTO);
         ojo2.setFillColor(COL_TEXTO);
-        b1.setPosition({ cx - 24.f * escala, cy - 6.f * escala });
-        b2.setPosition({ cx + 14.f * escala, cy - 6.f * escala });
+        b1.setPosition({cx - 24.f * escala, cy - 6.f * escala});
+        b2.setPosition({cx + 14.f * escala, cy - 6.f * escala});
         b1.setFillColor(sf::Color::White);
         b2.setFillColor(sf::Color::White);
         win.draw(ojo1); win.draw(ojo2); win.draw(b1); win.draw(b2);
-    }
-    else {
-        sf::RectangleShape ojo1({ 14.f * escala, 2.5f * escala }), ojo2({ 14.f * escala, 2.5f * escala });
-        ojo1.setPosition({ cx - 27.f * escala, cy - 2.f * escala });
-        ojo2.setPosition({ cx + 12.f * escala, cy - 2.f * escala });
+    } else {
+        sf::RectangleShape ojo1({14.f * escala, 2.5f * escala}), ojo2({14.f * escala, 2.5f * escala});
+        ojo1.setPosition({cx - 27.f * escala, cy - 2.f * escala});
+        ojo2.setPosition({cx + 12.f * escala, cy - 2.f * escala});
         ojo1.setFillColor(COL_TEXTO);
         ojo2.setFillColor(COL_TEXTO);
         win.draw(ojo1); win.draw(ojo2);
     }
 
     sf::CircleShape c1(8.f * escala), c2(8.f * escala);
-    c1.setPosition({ cx - 38.f * escala, cy + 8.f * escala });
-    c2.setPosition({ cx + 22.f * escala, cy + 8.f * escala });
+    c1.setPosition({cx - 38.f * escala, cy + 8.f * escala});
+    c2.setPosition({cx + 22.f * escala, cy + 8.f * escala});
     c1.setFillColor(sf::Color(255, 182, 198, 190));
     c2.setFillColor(sf::Color(255, 182, 198, 190));
     win.draw(c1); win.draw(c2);
 }
 
-// --- LOGICA DE MEMORIA (PRIMER AJUSTE Y BUDDY SYSTEM) ---
+// --- LÓGICA DE MEMORIA (PRIMER AJUSTE Y BUDDY SYSTEM) ---
 int siguientePotenciaDe2(int n) {
-    int p = TAM_MIN_SPLIT; // Minimo 32 KB segun requerimiento
+    int p = TAM_MIN_SPLIT; // Mínimo 32 KB según requerimiento
     while (p < n) p *= 2;
     return p;
 }
@@ -227,6 +222,16 @@ Proceso crearBloqueLibre(int tam) {
     libre.setTamanioBloque(tam);
     libre.setTiempoRestante(0);
     return libre;
+}
+
+void limpiarMenu() {
+    modoMemoria = NINGUN_MODO;
+    memoriaTotalKB = 0;
+    inputQuantum = "";
+    inputTamMax = "";
+    inputMaxCuanto = "";
+    campoActivo = 0;
+    mensajeErrorMenu = "";
 }
 
 void limpiarSimulacion() {
@@ -243,9 +248,28 @@ void limpiarSimulacion() {
     historialUsoMemoria.clear();
 }
 
-void inicializarSimulacion() {
+bool menuEstaCompleto() {
+    if (modoMemoria == NINGUN_MODO || memoriaTotalKB == 0) return false;
+    if (inputQuantum.empty() || inputTamMax.empty() || inputMaxCuanto.empty()) return false;
+    if (stoi(inputQuantum) <= 0 || stoi(inputTamMax) <= 0 || stoi(inputMaxCuanto) <= 0) return false;
+    return true;
+}
+
+bool intentarIniciarDesdeMenu() {
+    if (!menuEstaCompleto()) {
+        mensajeErrorMenu = "Selecciona algoritmo, memoria y llena los 3 campos (> 0)";
+        return false;
+    }
+    mensajeErrorMenu = "";
+    quantumSistema = stoi(inputQuantum);
+    tamMaxProceso  = max(TAM_MIN_SPLIT, stoi(inputTamMax));
+    maxCuantoProc  = stoi(inputMaxCuanto);
+
     limpiarSimulacion();
     memoria.push_back(crearBloqueLibre(memoriaTotalKB));
+    simulacionCorriendo = true;
+    pantallaActual = PANTALLA_SIMULACION;
+    return true;
 }
 
 void condensarHuecosPrimerAjuste() {
@@ -256,8 +280,7 @@ void condensarHuecosPrimerAjuste() {
             int nuevoTam = it->getTamanioBloque() + sig->getTamanioBloque();
             *it = crearBloqueLibre(nuevoTam);
             memoria.erase(sig);
-        }
-        else {
+        } else {
             ++it;
         }
     }
@@ -303,8 +326,7 @@ bool asignarMemoria(Proceso& p) {
                 return true;
             }
         }
-    }
-    else if (modoMemoria == BUDDY_SYSTEM) {
+    } else if (modoMemoria == BUDDY_SYSTEM) {
         int tamReq = siguientePotenciaDe2(p.getTamanioProceso());
         p.setTamanioBloque(tamReq);
 
@@ -353,8 +375,7 @@ void generarProcesoAutomatico() {
     if (asignarMemoria(nuevo)) {
         colaRR.push_back(nuevo);
         totalCreados++;
-    }
-    else {
+    } else {
         idUltimoProceso--;
     }
 }
@@ -392,8 +413,7 @@ void ejecutarTickSimulacion() {
             enCPU = nullptr;
             quantumActual = 0;
             totalTerminados++;
-        }
-        else if (quantumActual >= quantumSistema) {
+        } else if (quantumActual >= quantumSistema) {
             colaRR.push_back(*enCPU);
             delete enCPU;
             enCPU = nullptr;
@@ -411,31 +431,21 @@ void ejecutarTickSimulacion() {
     }
 }
 
-void iniciarDesdeMenu() {
-    quantumSistema = max(1, inputQuantum.empty() ? 3 : stoi(inputQuantum));
-    tamMaxProceso = max(TAM_MIN_SPLIT, inputTamMax.empty() ? 256 : stoi(inputTamMax));
-    maxCuantoProc = max(1, inputMaxCuanto.empty() ? 10 : stoi(inputMaxCuanto));
-    campoActivo = 0;
-    inicializarSimulacion();
-    simulacionCorriendo = true;
-    pantallaActual = PANTALLA_SIMULACION;
-}
-
 // --- UTILIDADES DE TEXTO Y CAJAS ---
 sf::Text crearTexto(const sf::Font& font, const string& str, unsigned size, sf::Color col, float x, float y, bool centrar = false) {
-    sf::Text t(font, sf::String(str), size);
+    sf::Text t(font, sf::String::fromUtf8(str.begin(), str.end()), size);
     t.setFillColor(col);
     if (centrar) {
         sf::FloatRect bounds = t.getLocalBounds();
-        t.setOrigin({ bounds.position.x + bounds.size.x / 2.f, bounds.position.y + bounds.size.y / 2.f });
+        t.setOrigin({bounds.position.x + bounds.size.x / 2.f, bounds.position.y + bounds.size.y / 2.f});
     }
-    t.setPosition({ x, y });
+    t.setPosition({x, y});
     return t;
 }
 
 void dibujarRectangulo(sf::RenderWindow& win, float x, float y, float w, float h, sf::Color relleno, sf::Color borde = COL_BORDE, float grosor = 2.f) {
-    sf::RectangleShape r({ w, h });
-    r.setPosition({ x, y });
+    sf::RectangleShape r({w, h});
+    r.setPosition({x, y});
     r.setFillColor(relleno);
     r.setOutlineThickness(grosor);
     r.setOutlineColor(borde);
@@ -455,7 +465,6 @@ void dibujarAnilloMemoria(
     float grosor,
     float porcentaje
 ) {
-    // Evitamos porcentajes fuera del rango permitido.
     porcentaje = std::clamp(porcentaje, 0.f, 100.f);
 
     const int segmentos = 120;
@@ -468,7 +477,6 @@ void dibujarAnilloMemoria(
 
     sf::VertexArray vertices(sf::PrimitiveType::Triangles);
 
-    // Agrega un vertice con posicion y color.
     auto agregarVertice = [&](float x, float y, sf::Color color) {
         sf::Vertex vertice;
         vertice.position = sf::Vector2f(x, y);
@@ -476,7 +484,6 @@ void dibujarAnilloMemoria(
         vertices.append(vertice);
     };
 
-    // Dibuja cada segmento del anillo.
     for (int i = 0; i < segmentos; i++) {
 
         float angulo1 = (-90.f + i * 360.f / segmentos) * PI / 180.f;
@@ -500,12 +507,10 @@ void dibujarAnilloMemoria(
             ? colorOcupado
             : colorLibre;
 
-        // Primer triangulo
         agregarVertice(x1, y1, color);
         agregarVertice(x2, y2, color);
         agregarVertice(x3, y3, color);
 
-        // Segundo triangulo
         agregarVertice(x3, y3, color);
         agregarVertice(x2, y2, color);
         agregarVertice(x4, y4, color);
@@ -514,7 +519,6 @@ void dibujarAnilloMemoria(
     win.draw(vertices);
 }
 
-// Devuelve el color correspondiente al tamaño del bloque.
 sf::Color colorPorTamano(int tam) {
     switch (tam) {
         case 32:   return sf::Color(222, 206, 245);
@@ -527,7 +531,6 @@ sf::Color colorPorTamano(int tam) {
     }
 }
 
-// Genera una versión mucho más clara del color original.
 sf::Color aclararColor(sf::Color color) {
     const float intensidad = 0.12f;
 
@@ -538,7 +541,6 @@ sf::Color aclararColor(sf::Color color) {
     );
 }
 
-// Dibuja líneas diagonales dentro de un bloque.
 void dibujarAchurado(
     sf::RenderWindow& win,
     float x, float y,
@@ -577,7 +579,6 @@ void dibujarAchurado(
     win.draw(lineas);
 }
 
-// Muestra información dependiendo del espacio disponible.
 void dibujarInfoBloque(
     sf::RenderWindow& win,
     const sf::Font& font,
@@ -652,7 +653,6 @@ void dibujarInfoBloque(
     win.draw(etiqueta);
 }
 
-// Dibuja cada bloque y lo resalta al pasar el mouse.
 void dibujarBloqueMemoria(
     sf::RenderWindow& win,
     const sf::Font& font,
@@ -711,7 +711,6 @@ void dibujarBloqueMemoria(
     );
 }
 
-// Muestra los datos completos del bloque bajo el mouse.
 void dibujarTooltipMemoria(
     sf::RenderWindow& win,
     const sf::Font& font
@@ -853,8 +852,8 @@ void renderBienvenida(sf::RenderWindow& win, const sf::Font& font) {
     dibujarMarcoExterior(win);
 
     dibujarRectangulo(win, 290.f, 110.f, 700.f, 540.f, COL_PANEL, COL_BORDE, 2.5f);
-    win.draw(crearTexto(font, "BIENVENIDOS!", 52, sf::Color(215, 145, 165), 640.f, 175.f, true));
-    win.draw(crearTexto(font, "Simulador de Memoria y Planificacion Round Robin", 20, COL_TEXTO_SUAVE, 640.f, 225.f, true));
+    win.draw(crearTexto(font, "¡BIENVENIDOS!", 52, sf::Color(215, 145, 165), 640.f, 175.f, true));
+    win.draw(crearTexto(font, "Simulador de Memoria y Planificación Round Robin", 20, COL_TEXTO_SUAVE, 640.f, 225.f, true));
 
     dibujarGatito(win, 640.f, 365.f, 1.25f, false);
 
@@ -868,10 +867,10 @@ void renderMenu(sf::RenderWindow& win, const sf::Font& font) {
 
     dibujarRectangulo(win, 230.f, 65.f, 820.f, 630.f, COL_PANEL, COL_BORDE, 2.5f);
 
-    win.draw(crearTexto(font, "CONFIGURACION DEL SIMULADOR", 34, COL_TEXTO, 640.f, 108.f, true));
+    win.draw(crearTexto(font, "CONFIGURACIÓN DEL SIMULADOR", 34, COL_TEXTO, 640.f, 108.f, true));
     dibujarRectangulo(win, 420.f, 134.f, 440.f, 3.f, COL_ACTIVO_ROSA, COL_ACTIVO_ROSA, 0.f);
 
-    win.draw(crearTexto(font, "Algoritmo de Colocacion de Memoria:", 20, COL_TEXTO, 640.f, 168.f, true));
+    win.draw(crearTexto(font, "Algoritmo de Colocación de Memoria:", 20, COL_TEXTO, 640.f, 168.f, true));
 
     dibujarRectangulo(win, 360.f, 195.f, 250.f, 44.f, modoMemoria == PRIMER_AJUSTE ? COL_ACTIVO_ROSA : COL_LIBRE);
     win.draw(crearTexto(font, "1) Primer Ajuste", 19, COL_TEXTO, 485.f, 217.f, true));
@@ -879,9 +878,9 @@ void renderMenu(sf::RenderWindow& win, const sf::Font& font) {
     dibujarRectangulo(win, 670.f, 195.f, 250.f, 44.f, modoMemoria == BUDDY_SYSTEM ? COL_ACTIVO_ROSA : COL_LIBRE);
     win.draw(crearTexto(font, "2) Buddy System", 19, COL_TEXTO, 795.f, 217.f, true));
 
-    win.draw(crearTexto(font, "Planificacion: Round Robin   |   Split minimo: 32 KB", 18, sf::Color(85, 135, 170), 640.f, 265.f, true));
+    win.draw(crearTexto(font, "Planificación: Round Robin   |   Split mínimo: 32 KB", 18, sf::Color(85, 135, 170), 640.f, 265.f, true));
 
-    win.draw(crearTexto(font, "Tamano Fijo de Memoria:", 20, COL_TEXTO, 640.f, 305.f, true));
+    win.draw(crearTexto(font, "Tamaño Fijo de Memoria:", 20, COL_TEXTO, 640.f, 305.f, true));
 
     dibujarRectangulo(win, 315.f, 332.f, 195.f, 42.f, memoriaTotalKB == 1024 ? COL_ACTIVO_AZUL : COL_LIBRE);
     win.draw(crearTexto(font, "1 MB (1024 KB)", 17, COL_TEXTO, 412.f, 353.f, true));
@@ -896,16 +895,23 @@ void renderMenu(sf::RenderWindow& win, const sf::Font& font) {
     dibujarRectangulo(win, 765.f, 401.f, 200.f, 38.f, campoActivo == 1 ? sf::Color(255, 250, 225) : COL_LIBRE, campoActivo == 1 ? sf::Color(210, 115, 145) : COL_BORDE, 2.f);
     win.draw(crearTexto(font, inputQuantum + (campoActivo == 1 ? "|" : ""), 19, COL_TEXTO, 780.f, 408.f));
 
-    win.draw(crearTexto(font, "Tamano maximo de memoria de proceso (KB):", 19, COL_TEXTO, 315.f, 461.f));
+    win.draw(crearTexto(font, "Tamaño máximo de memoria de proceso (KB):", 19, COL_TEXTO, 315.f, 461.f));
     dibujarRectangulo(win, 765.f, 454.f, 200.f, 38.f, campoActivo == 2 ? sf::Color(255, 250, 225) : COL_LIBRE, campoActivo == 2 ? sf::Color(210, 115, 145) : COL_BORDE, 2.f);
     win.draw(crearTexto(font, inputTamMax + (campoActivo == 2 ? "|" : ""), 19, COL_TEXTO, 780.f, 461.f));
 
-    win.draw(crearTexto(font, "Tamano maximo del cuanto por proceso:", 19, COL_TEXTO, 315.f, 514.f));
+    win.draw(crearTexto(font, "Tamaño máximo del cuanto por proceso:", 19, COL_TEXTO, 315.f, 514.f));
     dibujarRectangulo(win, 765.f, 507.f, 200.f, 38.f, campoActivo == 3 ? sf::Color(255, 250, 225) : COL_LIBRE, campoActivo == 3 ? sf::Color(210, 115, 145) : COL_BORDE, 2.f);
     win.draw(crearTexto(font, inputMaxCuanto + (campoActivo == 3 ? "|" : ""), 19, COL_TEXTO, 780.f, 514.f));
 
-    dibujarRectangulo(win, 455.f, 585.f, 370.f, 52.f, COL_ACTIVO_VERDE, COL_BORDE, 2.f);
-    win.draw(crearTexto(font, "Iniciar Simulacion [ENTER]", 21, COL_TEXTO, 640.f, 611.f, true));
+    if (!mensajeErrorMenu.empty()) {
+        win.draw(crearTexto(font, mensajeErrorMenu, 15, sf::Color(195, 65, 85), 640.f, 562.f, true));
+    }
+
+    bool listo = menuEstaCompleto();
+    sf::Color colBoton = listo ? COL_ACTIVO_VERDE : sf::Color(235, 230, 234);
+    sf::Color colTextoBoton = listo ? COL_TEXTO : COL_TEXTO_SUAVE;
+    dibujarRectangulo(win, 455.f, 585.f, 370.f, 52.f, colBoton, COL_BORDE, 2.f);
+    win.draw(crearTexto(font, "Iniciar Simulación [ENTER]", 21, colTextoBoton, 640.f, 611.f, true));
 }
 
 void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
@@ -929,7 +935,7 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
     dibujarRectangulo(win, 601.f, 12.f, 36.f, 36.f, COL_LIBRE);
     win.draw(crearTexto(font, "+", 20, COL_TEXTO, 619.f, 30.f, true));
 
-    // Botones Iniciar, Pausar, Menu y Terminar
+    // Botones Iniciar, Pausar, Menú y Terminar
     dibujarRectangulo(win, 710.f, 12.f, 115.f, 36.f, simulacionCorriendo ? COL_ACTIVO_VERDE : COL_PANEL);
     win.draw(crearTexto(font, "Iniciar", 17, COL_TEXTO, 767.f, 30.f, true));
 
@@ -937,16 +943,16 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
     win.draw(crearTexto(font, "Pausar", 17, COL_TEXTO, 895.f, 30.f, true));
 
     dibujarRectangulo(win, 966.f, 12.f, 130.f, 36.f, COL_ACTIVO_AZUL);
-    win.draw(crearTexto(font, "Menu [M]", 17, COL_TEXTO, 1031.f, 30.f, true));
+    win.draw(crearTexto(font, "Menú [M]", 17, COL_TEXTO, 1031.f, 30.f, true));
 
     dibujarRectangulo(win, 1109.f, 12.f, 146.f, 36.f, sf::Color(242, 222, 245));
     win.draw(crearTexto(font, "Terminar [ESC]", 16, COL_TEXTO, 1182.f, 30.f, true));
 
     dibujarMarcoCuadrantes(win);
 
-    // CUADRANTE 1 (Arriba Izquierda): Proceso en Ejecucion
+    // CUADRANTE 1 (Arriba Izquierda): Proceso en Ejecución
     dibujarRectangulo(win, 20.f, 80.f, 600.f, 300.f, COL_PANEL, COL_BORDE, 1.5f);
-    win.draw(crearTexto(font, "Proceso en Ejecucion (CPU)", 20, COL_TEXTO, 40.f, 92.f));
+    win.draw(crearTexto(font, "Proceso en Ejecución (CPU)", 20, COL_TEXTO, 40.f, 92.f));
 
     if (enCPU != nullptr) {
         sf::Color cProc = PALETA_PROCESOS[enCPU->getId() % PALETA_PROCESOS.size()];
@@ -954,27 +960,21 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
 
         string etiquetaCPU = formatoProceso(enCPU->getId(), enCPU->getTamanioProceso(), enCPU->getTiempoRestante());
         win.draw(crearTexto(font, etiquetaCPU, 34, COL_TEXTO, 252.f, 178.f, true));
-        win.draw(crearTexto(font, "[Id, tamano, cuanto restante]", 15, COL_TEXTO_SUAVE, 252.f, 215.f, true));
+        win.draw(crearTexto(font, "[Id, tamaño, cuanto restante]", 15, COL_TEXTO_SUAVE, 252.f, 215.f, true));
         win.draw(crearTexto(font, "Quantum en uso: " + to_string(quantumActual) + " / " + to_string(quantumSistema) +
-            "  |  Bloque asignado: " + to_string(enCPU->getTamanioBloque()) + " KB", 15, COL_TEXTO, 252.f, 248.f, true));
+                            "  |  Bloque asignado: " + to_string(enCPU->getTamanioBloque()) + " KB", 15, COL_TEXTO, 252.f, 248.f, true));
 
         dibujarGatito(win, 535.f, 195.f, 0.72f, false);
 
         float pctQ = min(1.0f, static_cast<float>(quantumActual) / quantumSistema);
         dibujarRectangulo(win, 45.f, 312.f, 550.f, 26.f, COL_LIBRE, COL_BORDE, 1.5f);
         dibujarRectangulo(win, 45.f, 312.f, 550.f * pctQ, 26.f, COL_ACTIVO_AZUL, COL_BORDE, 1.f);
-    }
-    else {
+    } else {
         dibujarRectangulo(win, 45.f, 135.f, 415.f, 155.f, COL_LIBRE, COL_BORDE, 1.5f);
         win.draw(crearTexto(font, "CPU en espera...", 24, COL_TEXTO_SUAVE, 252.f, 212.f, true));
         dibujarGatito(win, 535.f, 195.f, 0.72f, true);
     }
 
-<<<<<<< Updated upstream
-    // CUADRANTE 2 (Abajo Izquierda): Estadisticas y Grafica
-    dibujarRectangulo(win, 20.f, 420.f, 600.f, 320.f, COL_PANEL, COL_BORDE, 1.5f);
-    win.draw(crearTexto(font, "Indicadores de Ejecucion", 20, COL_TEXTO, 40.f, 432.f));
-=======
     // CUADRANTE 2 (Abajo Izquierda): Estadísticas y Gráfica de Anillo
     dibujarRectangulo(
         win,
@@ -984,7 +984,6 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
         COL_BORDE,
         1.5f
     );
->>>>>>> Stashed changes
 
     win.draw(crearTexto(
         font,
@@ -995,27 +994,6 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
         432.f
     ));
 
-<<<<<<< Updated upstream
-    win.draw(crearTexto(font, "Ocupacion: " + to_string(ocupadoKB) + "/" + to_string(memoriaTotalKB) + " KB (" + to_string(pctMem) + "%)  |  Huecos: " + to_string(huecosLibres), 15, COL_TEXTO, 40.f, 464.f));
-    win.draw(crearTexto(font, "Atendidos: " + to_string(totalTerminados) + "  |  En cola: " + to_string(colaRR.size()) + "  |  T. Medio: " + ssMed.str(), 15, COL_TEXTO, 40.f, 488.f));
-
-    float gx = 45.f, gy = 520.f, gw = 550.f, gh = 195.f;
-    dibujarRectangulo(win, gx, gy, gw, gh, sf::Color(251, 248, 250), COL_BORDE, 1.5f);
-    if (!historialUsoMemoria.empty()) {
-        float anchoBarra = gw / 24.0f;
-        for (size_t i = 0; i < historialUsoMemoria.size(); ++i) {
-            float hVal = (historialUsoMemoria[i] / 100.0f) * (gh - 10.f);
-            sf::RectangleShape barra({ anchoBarra - 4.f, hVal });
-            barra.setPosition({ gx + i * anchoBarra + 2.f, gy + gh - hVal });
-            barra.setFillColor(PALETA_PROCESOS[i % PALETA_PROCESOS.size()]);
-            barra.setOutlineThickness(1.f);
-            barra.setOutlineColor(COL_BORDE);
-            win.draw(barra);
-        }
-    }
-
-    // CUADRANTE 3 (Arriba Derecha): Cola RR [Id, tamano, cuanto]
-=======
     int ocupadoKB = 0;
     int huecosLibres = 0;
 
@@ -1155,14 +1133,13 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
     ));
 
     // CUADRANTE 3 (Arriba Derecha): Cola RR [Id, tamaño, cuanto]
->>>>>>> Stashed changes
     dibujarRectangulo(win, 660.f, 80.f, 600.f, 300.f, COL_PANEL, COL_BORDE, 1.5f);
-    win.draw(crearTexto(font, "Cola RR (" + to_string(colaRR.size()) + " en espera)  [Id, tamano, cuanto]", 18, COL_TEXTO, 680.f, 92.f));
+    win.draw(crearTexto(font, "Cola RR (" + to_string(colaRR.size()) + " en espera)  [Id, tamaño, cuanto]", 18, COL_TEXTO, 680.f, 92.f));
 
     dibujarRectangulo(win, 1175.f, 88.f, 30.f, 26.f, COL_LIBRE);
-    win.draw(crearTexto(font, "^", 16, COL_TEXTO, 1190.f, 101.f, true));
+    win.draw(crearTexto(font, "▲", 14, COL_TEXTO, 1190.f, 101.f, true));
     dibujarRectangulo(win, 1210.f, 88.f, 30.f, 26.f, COL_LIBRE);
-    win.draw(crearTexto(font, "v", 16, COL_TEXTO, 1225.f, 101.f, true));
+    win.draw(crearTexto(font, "▼", 14, COL_TEXTO, 1225.f, 101.f, true));
 
     int maxVisibles = 4;
     int maxScroll = max(0, static_cast<int>(colaRR.size()) - maxVisibles);
@@ -1177,7 +1154,7 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
             sf::Color c = PALETA_PROCESOS[p.getId() % PALETA_PROCESOS.size()];
             dibujarRectangulo(win, 680.f, by, 560.f, 48.f, c, COL_BORDE, 1.5f);
 
-            string ordenTxt = (posLista == 0) ? "1. (Sigue)  " : to_string(posLista + 1) + ".  ";
+            string ordenTxt = (posLista == 0) ? "1° (Sigue)  " : to_string(posLista + 1) + "°  ";
             string info = ordenTxt + formatoProceso(p.getId(), p.getTamanioProceso(), p.getTiempoRestante());
             win.draw(crearTexto(font, info, 19, COL_TEXTO, 700.f, by + 12.f));
             dibujados++;
@@ -1185,14 +1162,8 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
         posLista++;
     }
 
-<<<<<<< Updated upstream
-    // CUADRANTE 4 (Abajo Derecha): Mapa de Memoria [Id, tamano, cuanto]
-    dibujarRectangulo(win, 660.f, 420.f, 600.f, 320.f, COL_PANEL, COL_BORDE, 1.5f);
-    win.draw(crearTexto(font, "Mapa de Memoria: " + to_string(memoriaTotalKB) + " KB  [Id, tamano, cuanto]", 18, COL_TEXTO, 680.f, 432.f));
-=======
     // CUADRANTE 4 (Abajo Derecha): Mapa de Memoria [Id, tamaño, cuanto]
     if (modoMemoria == PRIMER_AJUSTE) {
->>>>>>> Stashed changes
 
         dibujarRectangulo(
             win,
@@ -1217,15 +1188,6 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
         float mw = 560.f;
         float mh = 95.f;
 
-<<<<<<< Updated upstream
-        string etqBarra = formatoNodoMemoria(b);
-        if (anchoProp >= 85.f) {
-            win.draw(crearTexto(font, etqBarra, 13, COL_TEXTO, xAct + anchoProp / 2.f, my + mh / 2.f, true));
-        }
-        else if (anchoProp >= 36.f) {
-            string corto = (b.getId() == 0) ? "[0," + to_string(tam) + "]" : "[" + to_string(b.getId()) + "," + to_string(b.getTamanioProceso()) + "]";
-            win.draw(crearTexto(font, corto, 11, COL_TEXTO, xAct + anchoProp / 2.f, my + mh / 2.f, true));
-=======
         float xAct = mx;
 
         for (const auto& bloque : memoria) {
@@ -1296,7 +1258,6 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
             }
 
             xAct += anchoProp;
->>>>>>> Stashed changes
         }
 
         win.draw(crearTexto(
@@ -1308,9 +1269,6 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
             580.f
         ));
 
-<<<<<<< Updated upstream
-    win.draw(crearTexto(font, "Secuencia en memoria (Izquierda -> Derecha):", 15, COL_TEXTO_SUAVE, 680.f, 575.f));
-=======
         dibujarRectangulo(
             win,
             680.f, 615.f,
@@ -1319,7 +1277,6 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
             COL_BORDE,
             1.5f
         );
->>>>>>> Stashed changes
 
         sf::Vector2i mousePixelPA = sf::Mouse::getPosition(win);
         sf::Vector2f mousePA = win.mapPixelToCoords(mousePixelPA);
@@ -1604,10 +1561,10 @@ void renderGracias(sf::RenderWindow& win, const sf::Font& font) {
 
     dibujarRectangulo(win, 220.f, 80.f, 840.f, 600.f, COL_PANEL, COL_BORDE, 2.5f);
 
-    win.draw(crearTexto(font, "Gracias por usar el simulador!", 40, sf::Color(215, 145, 165), 640.f, 135.f, true));
+    win.draw(crearTexto(font, "¡Gracias por usar el simulador!", 40, sf::Color(215, 145, 165), 640.f, 135.f, true));
 
     dibujarRectangulo(win, 275.f, 185.f, 730.f, 195.f, COL_LIBRE, COL_BORDE, 1.5f);
-    win.draw(crearTexto(font, "RESUMEN ESTADISTICO DE LA EJECUCION", 20, COL_TEXTO, 640.f, 212.f, true));
+    win.draw(crearTexto(font, "RESUMEN ESTADÍSTICO DE LA EJECUCIÓN", 20, COL_TEXTO, 640.f, 212.f, true));
 
     float promOcupacion = 0.f;
     for (float v : historialUsoMemoria) promOcupacion += v;
@@ -1616,23 +1573,16 @@ void renderGracias(sf::RenderWindow& win, const sf::Font& font) {
     stringstream ssOcup;
     ssOcup << fixed << setprecision(1) << promOcupacion << "%";
 
-<<<<<<< Updated upstream
-    win.draw(crearTexto(font, "- Algoritmo utilizado: " + nombreAlgoritmo() + " + Round Robin", 18, COL_TEXTO, 310.f, 248.f));
-    win.draw(crearTexto(font, "- Total de procesos atendidos (terminados): " + to_string(totalTerminados) + " de " + to_string(totalCreados) + " creados", 18, COL_TEXTO, 310.f, 280.f));
-    win.draw(crearTexto(font, "- Tiempo medio de atencion por proceso: " + ssMed.str(), 18, COL_TEXTO, 310.f, 312.f));
-    win.draw(crearTexto(font, "- Porcentaje promedio de ocupacion de memoria: " + ssOcup.str(), 18, COL_TEXTO, 310.f, 344.f));
-=======
     win.draw(crearTexto(font, "• Algoritmo utilizado: " + nombreAlgoritmo() + " + Round Robin", 18, COL_TEXTO, 310.f, 248.f));
     win.draw(crearTexto(font, "• Total de procesos atendidos (terminados): " + to_string(totalTerminados) + " de " + to_string(totalCreados) + " creados", 18, COL_TEXTO, 310.f, 280.f));
     win.draw(crearTexto(font, "• Porcentaje promedio de ocupación de memoria: " + ssOcup.str(), 18, COL_TEXTO, 310.f, 312.f));
->>>>>>> Stashed changes
 
     dibujarGatito(win, 640.f, 465.f, 0.95f, true);
     win.draw(crearTexto(font, "zZZ", 26, COL_TEXTO_SUAVE, 710.f, 415.f));
 
-    // Dos botones en la pantalla final: Volver al Menu [M] y Salir [ENTER]
+    // Dos botones en la pantalla final: Volver al Menú [M] y Salir [ENTER]
     dibujarRectangulo(win, 315.f, 595.f, 290.f, 48.f, COL_ACTIVO_AZUL, COL_BORDE, 2.f);
-    win.draw(crearTexto(font, "Volver al Menu [M]", 20, COL_TEXTO, 460.f, 619.f, true));
+    win.draw(crearTexto(font, "Volver al Menú [M]", 20, COL_TEXTO, 460.f, 619.f, true));
 
     dibujarRectangulo(win, 675.f, 595.f, 290.f, 48.f, COL_ACTIVO_ROSA, COL_BORDE, 2.f);
     win.draw(crearTexto(font, "Salir [ENTER]", 20, COL_TEXTO, 820.f, 619.f, true));
@@ -1642,29 +1592,15 @@ void renderGracias(sf::RenderWindow& win, const sf::Font& font) {
 int main() {
     srand(static_cast<unsigned>(time(nullptr)));
 
-    sf::RenderWindow window(sf::VideoMode({ ANCHO_VENTANA, ALTO_VENTANA }), "Simulador de Memoria y Planificacion CPU - Proyecto S.O.", sf::Style::Titlebar | sf::Style::Close);
+    sf::RenderWindow window(sf::VideoMode({ANCHO_VENTANA, ALTO_VENTANA}), "Simulador de Memoria y Planificacion CPU - Proyecto S.O.", sf::Style::Titlebar | sf::Style::Close);
     window.setFramerateLimit(60);
 
-    sf::View vistaLogica(sf::FloatRect({ 0.f, 0.f }, { static_cast<float>(ANCHO_VENTANA), static_cast<float>(ALTO_VENTANA) }));
+    sf::View vistaLogica(sf::FloatRect({0.f, 0.f}, {static_cast<float>(ANCHO_VENTANA), static_cast<float>(ALTO_VENTANA)}));
     window.setView(vistaLogica);
 
     sf::Font font;
-    const vector<string> rutasFuentesWindows = {
-        "C:\\Windows\\Fonts\\arial.ttf",
-        "C:\\Windows\\Fonts\\calibri.ttf",
-        "C:\\Windows\\Fonts\\segoeui.ttf"
-    };
-
-    bool fuenteCargada = false;
-    for (const string& ruta : rutasFuentesWindows) {
-        if (font.openFromFile(ruta)) {
-            fuenteCargada = true;
-            break;
-        }
-    }
-
-    if (!fuenteCargada) {
-        cerr << "No se pudo cargar ninguna fuente en C:\\Windows\\Fonts" << endl;
+    if (!font.openFromFile("/System/Library/Fonts/Supplemental/Arial.ttf")) {
+        cerr << "No se pudo cargar la fuente Arial.ttf" << endl;
         return 1;
     }
 
@@ -1680,175 +1616,148 @@ int main() {
                 window.setView(vistaLogica);
             }
 
-            // Clics del raton
+            // Teclado
+            if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>()) {
+                if (pantallaActual == PANTALLA_BIENVENIDA && keyPressed->code == sf::Keyboard::Key::Enter) {
+                    limpiarMenu();
+                    pantallaActual = PANTALLA_MENU;
+                } else if (pantallaActual == PANTALLA_MENU) {
+                    if (keyPressed->code == sf::Keyboard::Key::Enter) {
+                        intentarIniciarDesdeMenu();
+                    } else if (keyPressed->code == sf::Keyboard::Key::Backspace) {
+                        if (campoActivo == 1 && !inputQuantum.empty())   inputQuantum.pop_back();
+                        if (campoActivo == 2 && !inputTamMax.empty())    inputTamMax.pop_back();
+                        if (campoActivo == 3 && !inputMaxCuanto.empty()) inputMaxCuanto.pop_back();
+                        mensajeErrorMenu = "";
+                    }
+                } else if (pantallaActual == PANTALLA_SIMULACION) {
+                    if (keyPressed->code == sf::Keyboard::Key::Escape) {
+                        simulacionCorriendo = false;
+                        pantallaActual = PANTALLA_GRACIAS;
+                    } else if (keyPressed->code == sf::Keyboard::Key::M) {
+                        limpiarSimulacion();
+                        limpiarMenu();
+                        pantallaActual = PANTALLA_MENU;
+                    } else if (keyPressed->code == sf::Keyboard::Key::Down) {
+                        scrollColaRR++;
+                    } else if (keyPressed->code == sf::Keyboard::Key::Up) {
+                        scrollColaRR = max(0, scrollColaRR - 1);
+                    }
+                } else if (pantallaActual == PANTALLA_GRACIAS) {
+                    if (keyPressed->code == sf::Keyboard::Key::Enter) {
+                        window.close();
+                    } else if (keyPressed->code == sf::Keyboard::Key::M) {
+                        limpiarSimulacion();
+                        limpiarMenu();
+                        pantallaActual = PANTALLA_MENU;
+                    }
+                }
+            }
+
+            // Scroll en Cola RR
+            if (pantallaActual == PANTALLA_SIMULACION) {
+                if (const auto* wheel = event->getIf<sf::Event::MouseWheelScrolled>()) {
+                    if (wheel->delta < 0) scrollColaRR++;
+                    else if (wheel->delta > 0) scrollColaRR = max(0, scrollColaRR - 1);
+                }
+            }
+
+            // Entrada numérica en Menú
+            if (pantallaActual == PANTALLA_MENU) {
+                if (const auto* textEntered = event->getIf<sf::Event::TextEntered>()) {
+                    if (textEntered->unicode >= '0' && textEntered->unicode <= '9') {
+                        char digito = static_cast<char>(textEntered->unicode);
+                        if (campoActivo == 1 && inputQuantum.size() < 2)   inputQuantum += digito;
+                        if (campoActivo == 2 && inputTamMax.size() < 4)    inputTamMax += digito;
+                        if (campoActivo == 3 && inputMaxCuanto.size() < 3) inputMaxCuanto += digito;
+                        mensajeErrorMenu = "";
+                    }
+                }
+            }
+
+            // Clics del mouse
             if (const auto* mouseBtn = event->getIf<sf::Event::MouseButtonPressed>()) {
                 if (mouseBtn->button == sf::Mouse::Button::Left) {
                     sf::Vector2f pos = window.mapPixelToCoords(mouseBtn->position, vistaLogica);
                     float mx = pos.x;
                     float my = pos.y;
 
-                    if (pantallaActual == PANTALLA_BIENVENIDA) {
-                        if (dentroRect(mx, my, 430.f, 520.f, 420.f, 52.f)) {
-                            pantallaActual = PANTALLA_MENU;
+                    if (pantallaActual == PANTALLA_MENU) {
+                        // Algoritmos (Primer Ajuste y Buddy System)
+                        if (mx >= 360 && mx <= 610 && my >= 195 && my <= 239) { modoMemoria = PRIMER_AJUSTE; mensajeErrorMenu = ""; }
+                        if (mx >= 670 && mx <= 920 && my >= 195 && my <= 239) { modoMemoria = BUDDY_SYSTEM;  mensajeErrorMenu = ""; }
+
+                        // Tamaños de memoria
+                        if (mx >= 315 && mx <= 510 && my >= 332 && my <= 374) { memoriaTotalKB = 1024; mensajeErrorMenu = ""; }
+                        if (mx >= 542 && mx <= 737 && my >= 332 && my <= 374) { memoriaTotalKB = 4096; mensajeErrorMenu = ""; }
+                        if (mx >= 770 && mx <= 965 && my >= 332 && my <= 374) { memoriaTotalKB = 8192; mensajeErrorMenu = ""; }
+
+                        // Cajas de texto
+                        if (mx >= 765 && mx <= 965 && my >= 401 && my <= 439) campoActivo = 1;
+                        else if (mx >= 765 && mx <= 965 && my >= 454 && my <= 492) campoActivo = 2;
+                        else if (mx >= 765 && mx <= 965 && my >= 507 && my <= 545) campoActivo = 3;
+                        else campoActivo = 0;
+
+                        // Iniciar Simulación
+                        if (mx >= 455 && mx <= 825 && my >= 585 && my <= 637) {
+                            intentarIniciarDesdeMenu();
                         }
-                    }
-                    else if (pantallaActual == PANTALLA_MENU) {
-                        campoActivo = 0;
-                        if (dentroRect(mx, my, 360.f, 195.f, 250.f, 44.f)) {
-                            modoMemoria = PRIMER_AJUSTE;
-                        }
-                        else if (dentroRect(mx, my, 670.f, 195.f, 250.f, 44.f)) {
-                            modoMemoria = BUDDY_SYSTEM;
-                        }
-                        else if (dentroRect(mx, my, 315.f, 332.f, 195.f, 42.f)) {
-                            memoriaTotalKB = 1024;
-                        }
-                        else if (dentroRect(mx, my, 542.f, 332.f, 195.f, 42.f)) {
-                            memoriaTotalKB = 4096;
-                        }
-                        else if (dentroRect(mx, my, 770.f, 332.f, 195.f, 42.f)) {
-                            memoriaTotalKB = 8192;
-                        }
-                        else if (dentroRect(mx, my, 765.f, 401.f, 200.f, 38.f)) {
-                            campoActivo = 1;
-                        }
-                        else if (dentroRect(mx, my, 765.f, 454.f, 200.f, 38.f)) {
-                            campoActivo = 2;
-                        }
-                        else if (dentroRect(mx, my, 765.f, 507.f, 200.f, 38.f)) {
-                            campoActivo = 3;
-                        }
-                        else if (dentroRect(mx, my, 455.f, 585.f, 370.f, 52.f)) {
-                            iniciarDesdeMenu();
-                        }
-                    }
-                    else if (pantallaActual == PANTALLA_SIMULACION) {
-                        if (dentroRect(mx, my, 445.f, 12.f, 36.f, 36.f)) {
+                    } else if (pantallaActual == PANTALLA_SIMULACION) {
+                        // Velocidad (- / +)
+                        if (mx >= 445 && mx <= 481 && my >= 12 && my <= 48) {
                             intervaloTickMs = min(2000, intervaloTickMs + 200);
                         }
-                        else if (dentroRect(mx, my, 601.f, 12.f, 36.f, 36.f)) {
+                        if (mx >= 601 && mx <= 637 && my >= 12 && my <= 48) {
                             intervaloTickMs = max(200, intervaloTickMs - 200);
                         }
-                        else if (dentroRect(mx, my, 710.f, 12.f, 115.f, 36.f)) {
-                            simulacionCorriendo = true;
-                        }
-                        else if (dentroRect(mx, my, 838.f, 12.f, 115.f, 36.f)) {
-                            simulacionCorriendo = false;
-                        }
-                        else if (dentroRect(mx, my, 966.f, 12.f, 130.f, 36.f)) {
+                        // Iniciar
+                        if (mx >= 710 && mx <= 825 && my >= 12 && my <= 48) simulacionCorriendo = true;
+                        // Pausar
+                        if (mx >= 838 && mx <= 953 && my >= 12 && my <= 48) simulacionCorriendo = false;
+                        // Regresar al Menú
+                        if (mx >= 966 && mx <= 1096 && my >= 12 && my <= 48) {
                             limpiarSimulacion();
+                            limpiarMenu();
                             pantallaActual = PANTALLA_MENU;
                         }
-                        else if (dentroRect(mx, my, 1109.f, 12.f, 146.f, 36.f)) {
+                        // Terminar -> Pantalla Estadísticas y Gracias
+                        if (mx >= 1109 && mx <= 1255 && my >= 12 && my <= 48) {
                             simulacionCorriendo = false;
                             pantallaActual = PANTALLA_GRACIAS;
                         }
-                        else if (dentroRect(mx, my, 1175.f, 88.f, 30.f, 26.f)) {
-                            scrollColaRR--;
-                        }
-                        else if (dentroRect(mx, my, 1210.f, 88.f, 30.f, 26.f)) {
-                            scrollColaRR++;
-                        }
-                    }
-                    else if (pantallaActual == PANTALLA_GRACIAS) {
-                        if (dentroRect(mx, my, 315.f, 595.f, 290.f, 48.f)) {
+                        // Scroll Cola RR
+                        if (mx >= 1175 && mx <= 1205 && my >= 88 && my <= 114) scrollColaRR = max(0, scrollColaRR - 1);
+                        if (mx >= 1210 && mx <= 1240 && my >= 88 && my <= 114) scrollColaRR++;
+                    } else if (pantallaActual == PANTALLA_GRACIAS) {
+                        // Volver al Menú
+                        if (mx >= 315 && mx <= 605 && my >= 595 && my <= 643) {
                             limpiarSimulacion();
+                            limpiarMenu();
                             pantallaActual = PANTALLA_MENU;
                         }
-                        else if (dentroRect(mx, my, 675.f, 595.f, 290.f, 48.f)) {
-                            limpiarSimulacion();
+                        // Salir
+                        if (mx >= 675 && mx <= 965 && my >= 595 && my <= 643) {
                             window.close();
                         }
                     }
                 }
             }
-
-            // Escritura de caracteres en cajas del menu
-            if (const auto* textEntered = event->getIf<sf::Event::TextEntered>()) {
-                if (pantallaActual == PANTALLA_MENU && campoActivo != 0) {
-                    char32_t c = textEntered->unicode;
-                    if (c >= U'0' && c <= U'9') {
-                        char digito = static_cast<char>(c);
-                        if (campoActivo == 1 && inputQuantum.size() < 4)   inputQuantum.push_back(digito);
-                        if (campoActivo == 2 && inputTamMax.size() < 5)    inputTamMax.push_back(digito);
-                        if (campoActivo == 3 && inputMaxCuanto.size() < 4) inputMaxCuanto.push_back(digito);
-                    }
-                }
-            }
-
-            // Teclado
-            if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>()) {
-                if (pantallaActual == PANTALLA_BIENVENIDA && keyPressed->code == sf::Keyboard::Key::Enter) {
-                    pantallaActual = PANTALLA_MENU;
-                }
-                else if (pantallaActual == PANTALLA_MENU) {
-                    if (keyPressed->code == sf::Keyboard::Key::Enter) {
-                        iniciarDesdeMenu();
-                    }
-                    else if (keyPressed->code == sf::Keyboard::Key::Backspace) {
-                        if (campoActivo == 1 && !inputQuantum.empty())   inputQuantum.pop_back();
-                        if (campoActivo == 2 && !inputTamMax.empty())    inputTamMax.pop_back();
-                        if (campoActivo == 3 && !inputMaxCuanto.empty()) inputMaxCuanto.pop_back();
-                    }
-                    else if (keyPressed->code == sf::Keyboard::Key::Num1 || keyPressed->code == sf::Keyboard::Key::Numpad1) {
-                        if (campoActivo == 0) modoMemoria = PRIMER_AJUSTE;
-                    }
-                    else if (keyPressed->code == sf::Keyboard::Key::Num2 || keyPressed->code == sf::Keyboard::Key::Numpad2) {
-                        if (campoActivo == 0) modoMemoria = BUDDY_SYSTEM;
-                    }
-                }
-                else if (pantallaActual == PANTALLA_SIMULACION) {
-                    if (keyPressed->code == sf::Keyboard::Key::Escape) {
-                        simulacionCorriendo = false;
-                        pantallaActual = PANTALLA_GRACIAS;
-                    }
-                    else if (keyPressed->code == sf::Keyboard::Key::M) {
-                        limpiarSimulacion();
-                        pantallaActual = PANTALLA_MENU;
-                    }
-                    else if (keyPressed->code == sf::Keyboard::Key::Down) {
-                        scrollColaRR++;
-                    }
-                    else if (keyPressed->code == sf::Keyboard::Key::Up) {
-                        scrollColaRR--;
-                    }
-                }
-                else if (pantallaActual == PANTALLA_GRACIAS) {
-                    if (keyPressed->code == sf::Keyboard::Key::M) {
-                        limpiarSimulacion();
-                        pantallaActual = PANTALLA_MENU;
-                    }
-                    else if (keyPressed->code == sf::Keyboard::Key::Enter) {
-                        limpiarSimulacion();
-                        window.close();
-                    }
-                }
-            }
         }
 
-        if (simulacionCorriendo && pantallaActual == PANTALLA_SIMULACION) {
+        if (pantallaActual == PANTALLA_SIMULACION && simulacionCorriendo) {
             if (relojSimulacion.getElapsedTime().asMilliseconds() >= intervaloTickMs) {
                 ejecutarTickSimulacion();
                 relojSimulacion.restart();
             }
         }
 
-        if (pantallaActual == PANTALLA_BIENVENIDA) {
-            renderBienvenida(window, font);
-        }
-        else if (pantallaActual == PANTALLA_MENU) {
-            renderMenu(window, font);
-        }
-        else if (pantallaActual == PANTALLA_SIMULACION) {
-            renderSimulacion(window, font);
-        }
-        else if (pantallaActual == PANTALLA_GRACIAS) {
-            renderGracias(window, font);
-        }
+        if (pantallaActual == PANTALLA_BIENVENIDA) renderBienvenida(window, font);
+        else if (pantallaActual == PANTALLA_MENU)  renderMenu(window, font);
+        else if (pantallaActual == PANTALLA_SIMULACION) renderSimulacion(window, font);
+        else if (pantallaActual == PANTALLA_GRACIAS) renderGracias(window, font);
 
         window.display();
     }
 
-    limpiarSimulacion();
     return 0;
 }
