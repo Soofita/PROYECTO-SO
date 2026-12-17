@@ -67,6 +67,10 @@ string inputMaxCuanto = "";
 int campoActivo = 0; // 1 = quantum, 2 = tamMax, 3 = maxCuanto
 string mensajeErrorMenu = "";
 
+// Aviso visual cuando se fusionan bloques libres en memoria
+string mensajeFusion = "";
+int ticksMensajeFusion = 0;
+
 // Estructuras de simulación
 list<Proceso> memoria;
 list<Proceso> colaRR;
@@ -421,6 +425,8 @@ void limpiarSimulacion() {
     scrollColaRR = 0;
     simulacionCorriendo = false;
     historialUsoMemoria.clear();
+    mensajeFusion = "";
+    ticksMensajeFusion = 0;
 }
 
 bool menuEstaCompleto() {
@@ -452,9 +458,14 @@ void condensarHuecosPrimerAjuste() {
     while (it != memoria.end()) {
         auto sig = next(it);
         if (sig != memoria.end() && it->getId() == 0 && sig->getId() == 0) {
-            int nuevoTam = it->getTamanioBloque() + sig->getTamanioBloque();
+            int tam1 = it->getTamanioBloque();
+            int tam2 = sig->getTamanioBloque();
+            int nuevoTam = tam1 + tam2;
             *it = crearBloqueLibre(nuevoTam);
             memoria.erase(sig);
+
+            mensajeFusion = "Fusionados: " + to_string(tam1) + "K + " + to_string(tam2) + "K -> " + to_string(nuevoTam) + "K";
+            ticksMensajeFusion = 4;
         } else {
             ++it;
         }
@@ -479,6 +490,10 @@ void fusionarBuddies() {
 
                 *it = crearBloqueLibre(tam * 2);
                 memoria.erase(sig);
+
+                mensajeFusion = "Buddy fusion: " + to_string(tam) + "K + " + to_string(tam) + "K -> " + to_string(tam * 2) + "K";
+                ticksMensajeFusion = 4;
+
                 cambio = true;
                 break;
             }
@@ -556,6 +571,11 @@ void generarProcesoAutomatico() {
 }
 
 void ejecutarTickSimulacion() {
+    if (ticksMensajeFusion > 0) {
+        ticksMensajeFusion--;
+        if (ticksMensajeFusion == 0) mensajeFusion = "";
+    }
+
     if (colaRR.empty() || rand() % 100 < 55) {
         generarProcesoAutomatico();
     }
@@ -1362,6 +1382,11 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
             432.f
         ));
 
+        if (!mensajeFusion.empty()) {
+            dibujarRectangulo(win, 920.f, 427.f, 320.f, 28.f, sf::Color(255, 244, 198), sf::Color(195, 145, 55), 1.8f);
+            win.draw(crearTexto(font, mensajeFusion, 14, sf::Color(120, 82, 20), 1080.f, 441.f, true));
+        }
+
         float mx = 680.f;
         float my = 468.f;
         float mw = 560.f;
@@ -1579,6 +1604,11 @@ void renderSimulacion(sf::RenderWindow& win, const sf::Font& font) {
             432.f
         ));
 
+        if (!mensajeFusion.empty()) {
+            dibujarRectangulo(win, 920.f, 427.f, 320.f, 28.f, sf::Color(255, 244, 198), sf::Color(195, 145, 55), 1.8f);
+            win.draw(crearTexto(font, mensajeFusion, 14, sf::Color(120, 82, 20), 1080.f, 441.f, true));
+        }
+
         const float mx = 680.f;
         const float my = 510.f;
         const float mw = 560.f;
@@ -1778,12 +1808,10 @@ int main() {
     window.setView(vistaLogica);
 
     sf::Font font;
-
-    if (!font.openFromFile("C:/Windows/Fonts/arial.ttf")) {
+    if (!font.openFromFile("/System/Library/Fonts/Supplemental/Arial.ttf")) {
         cerr << "No se pudo cargar la fuente Arial.ttf" << endl;
         return 1;
     }
-
 
     sf::Clock relojSimulacion;
 
